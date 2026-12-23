@@ -1145,3 +1145,7 @@
 }
 .accordion-toggle > :last-child { margin-left: auto; flex-shrink: 0; }
 .accordion-body { padding: 20px; border-top: 1px solid var(--border); }
+
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.page-loading { padding: 3rem 1rem; text-align: center; color: var(--slate); }
+.gov-content .page-loading, .ops-layout .page-loading { color: rgba(255, 255, 255, 0.75); }

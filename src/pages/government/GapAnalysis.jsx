@@ -1,166 +1,56 @@
 import React, { useState } from 'react';
-import { AlertTriangle, CheckCircle2, Zap, ArrowRight } from 'lucide-react';
+import { SampleDataNote } from '../../components/common/PageStates';
+import { sampleDistricts } from '../../data/sampleDelivery';
+
+// Share of the people held back by each cause that the action is assumed to win back
+const ACTIONS = [
+  { id: 'camps', cause: 0, recovers: 0.6, title: 'Document help camps', problem: 'Land records, income certificates or craft proofs are missing.', detail: 'Bring revenue staff and scanners to the village for a day.' },
+  { id: 'alerts', cause: 1, recovers: 0.5, title: 'SMS and WhatsApp alerts', problem: 'People do not know that a scheme covers them, or that its limits changed.', detail: 'Message people when a new or changed rule matches their profile.' },
+  { id: 'filing', cause: 2, recovers: 0.4, title: 'Assisted filing', problem: 'Applicants stop at e-KYC or when linking a bank account.', detail: 'Offer help desks at Common Service Centres.' },
+  { id: 'backlog', cause: 3, recovers: 0.5, title: 'Backlog drive', problem: 'Approved cases wait for an office or a payment.', detail: 'Clear pending cases in weekly batches.' }
+];
 
 export default function GovGapAnalysis() {
-  const [activeInterventions, setActiveInterventions] = useState({
-    mobile_camps: false,
-    whatsapp_advisory: false,
-    digilocker_sync: false
-  });
-
-  const toggleIntervention = (key) => {
-    setActiveInterventions(prev => ({ ...prev, [key]: !prev[key] }));
-  };
-
-  // Base unreached gap: 31,400 (37.3%)
-  const baseUnreached = 31400;
-  let reductionCitizens = 0;
-  if (activeInterventions.mobile_camps) reductionCitizens += 9800;
-  if (activeInterventions.whatsapp_advisory) reductionCitizens += 5400;
-  if (activeInterventions.digilocker_sync) reductionCitizens += 6200;
-
-  const simulatedUnreached = Math.max(5000, baseUnreached - reductionCitizens);
-  const reductionPct = ((reductionCitizens / baseUnreached) * 100).toFixed(1);
-
-  const bottlenecks = [
-    {
-      category: 'Documentation Deficits (41% of Drop-off)',
-      impact: 'Missing formal digital certificates (Land RoR, Tehsildar Income, Artisan proof).',
-      recommendation: 'Deploy automated village revenue camp linkage & DigiLocker e-attestation.',
-      interventionKey: 'mobile_camps'
-    },
-    {
-      category: 'Information & Discovery Asymmetry (27% of Drop-off)',
-      impact: 'Citizens unaware of revised income slabs or new entitlement gazettes.',
-      recommendation: 'Broadcast localized WhatsApp & SMS entitlement alerts upon demographic match.',
-      interventionKey: 'whatsapp_advisory'
-    },
-    {
-      category: 'Multi-Portal Filing Friction (18% of Drop-off)',
-      impact: 'Applications abandoned at intermediate e-KYC or bank seeding stages.',
-      recommendation: 'Enable unified single-click submission through the Saarthi Passport interface.',
-      interventionKey: 'digilocker_sync'
-    }
-  ];
+  const [districtId, setDistrictId] = useState('varanasi');
+  const [active, setActive] = useState([]);
+  const district = sampleDistricts.find(d => d.id === districtId);
+  const gain = a => Math.round(district.unreached * (district.blockers[a.cause] / 100) * a.recovers);
+  const gained = ACTIONS.filter(a => active.includes(a.id)).reduce((sum, a) => sum + gain(a), 0);
+  const toggle = id => setActive(prev => (prev.includes(id) ? prev.filter(x => x !== id) : [...prev, id]));
 
   return (
     <div>
-      <div style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', padding: '3px 8px', borderRadius: '4px', background: 'rgba(197, 160, 89, 0.12)', color: 'var(--brass-gold)', fontSize: '0.72rem', fontWeight: 700, marginBottom: '6px', border: '1px solid rgba(197, 160, 89, 0.3)' }}>
-        [SIMULATED PILOT DATASET / NIC INTERVENTION MODEL]
-      </div>
-      <h1 className="gov-page-title">Welfare Delivery Gap & Intervention Simulator</h1>
-      <p className="gov-page-subtitle">
-        Analyze why legally entitled citizens drop off and model targeted field interventions in real time.
-      </p>
-
-      {/* Intervention Simulator Control Strip */}
-      <div className="gov-card" style={{ marginBottom: 'var(--space-8)' }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.25rem', flexWrap: 'wrap', gap: '12px' }}>
-          <div>
-            <span style={{ fontSize: '11px', fontFamily: 'var(--font-mono)', color: 'var(--brass-gold)', textTransform: 'uppercase', fontWeight: 700 }}>
-              ⚡ Field Intervention Modeling
-            </span>
-            <h3 style={{ fontFamily: 'var(--font-display)', color: 'white', margin: '2px 0 0 0', fontSize: '1.2rem' }}>
-              Simulate Delivery Interventions (Varanasi / Surat Pilot)
-            </h3>
-          </div>
-          <div style={{ textAlign: 'right' }}>
-            <div style={{ fontFamily: 'var(--font-mono)', fontSize: '24px', fontWeight: 700, color: reductionCitizens > 0 ? 'var(--ledger-green)' : 'white' }}>
-              {reductionCitizens > 0 ? `-${reductionPct}% Gap (${reductionCitizens.toLocaleString('en-IN')} Reached)` : 'Baseline (0% Intervened)'}
-            </div>
-            <div style={{ fontSize: '11px', color: 'rgba(255,255,255,0.4)', textTransform: 'uppercase' }}>
-              Simulated Delivery Gain
-            </div>
-          </div>
+      <div className="gov-head">
+        <div>
+          <h1 className="gov-page-title">Gap analysis</h1>
+          <p className="gov-page-subtitle">See why eligible people miss out, and what each action might recover.</p>
         </div>
-
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '14px' }}>
-          <button
-            type="button"
-            onClick={() => toggleIntervention('mobile_camps')}
-            style={{
-              padding: '14px',
-              background: activeInterventions.mobile_camps ? 'rgba(31,122,77,0.2)' : 'rgba(255,255,255,0.03)',
-              border: `1px solid ${activeInterventions.mobile_camps ? 'var(--ledger-green)' : 'rgba(255,255,255,0.1)'}`,
-              borderRadius: '6px',
-              color: 'white',
-              textAlign: 'left',
-              cursor: 'pointer'
-            }}
-          >
-            <div style={{ fontWeight: 600, fontSize: '0.9rem', color: activeInterventions.mobile_camps ? 'var(--ledger-green)' : 'white' }}>
-              {activeInterventions.mobile_camps ? '✓ Deployed:' : '+ Deploy:'} Mobile Document Camps
-            </div>
-            <div style={{ fontSize: '0.75rem', color: 'rgba(255,255,255,0.5)', marginTop: '4px' }}>
-              Estimated Gain: +9,800 Citizens Reached
-            </div>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => toggleIntervention('whatsapp_advisory')}
-            style={{
-              padding: '14px',
-              background: activeInterventions.whatsapp_advisory ? 'rgba(31,122,77,0.2)' : 'rgba(255,255,255,0.03)',
-              border: `1px solid ${activeInterventions.whatsapp_advisory ? 'var(--ledger-green)' : 'rgba(255,255,255,0.1)'}`,
-              borderRadius: '6px',
-              color: 'white',
-              textAlign: 'left',
-              cursor: 'pointer'
-            }}
-          >
-            <div style={{ fontWeight: 600, fontSize: '0.9rem', color: activeInterventions.whatsapp_advisory ? 'var(--ledger-green)' : 'white' }}>
-              {activeInterventions.whatsapp_advisory ? '✓ Active:' : '+ Activate:'} WhatsApp Advisory
-            </div>
-            <div style={{ fontSize: '0.75rem', color: 'rgba(255,255,255,0.5)', marginTop: '4px' }}>
-              Estimated Gain: +5,400 Citizens Reached
-            </div>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => toggleIntervention('digilocker_sync')}
-            style={{
-              padding: '14px',
-              background: activeInterventions.digilocker_sync ? 'rgba(31,122,77,0.2)' : 'rgba(255,255,255,0.03)',
-              border: `1px solid ${activeInterventions.digilocker_sync ? 'var(--ledger-green)' : 'rgba(255,255,255,0.1)'}`,
-              borderRadius: '6px',
-              color: 'white',
-              textAlign: 'left',
-              cursor: 'pointer'
-            }}
-          >
-            <div style={{ fontWeight: 600, fontSize: '0.9rem', color: activeInterventions.digilocker_sync ? 'var(--ledger-green)' : 'white' }}>
-              {activeInterventions.digilocker_sync ? '✓ Integrated:' : '+ Integrate:'} DigiLocker Auto-Sync
-            </div>
-            <div style={{ fontSize: '0.75rem', color: 'rgba(255,255,255,0.5)', marginTop: '4px' }}>
-              Estimated Gain: +6,200 Citizens Reached
-            </div>
-          </button>
-        </div>
+        <select className="ops-select" aria-label="District" value={districtId} onChange={e => setDistrictId(e.target.value)} style={{ width: '200px' }}>
+          {sampleDistricts.map(d => <option key={d.id} value={d.id}>{d.name}</option>)}
+        </select>
       </div>
+      <SampleDataNote>Sample data with assumed recovery rates. Do not use it for planning.</SampleDataNote>
 
-      {/* Root-Cause Bottlenecks */}
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-6)' }}>
-        {bottlenecks.map((b, idx) => (
-          <div key={idx} className="gov-card">
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
-              <h3 style={{ fontFamily: 'var(--font-display)', color: 'white', margin: 0, fontSize: '1.15rem' }}>
-                {b.category}
-              </h3>
-              <span className="badge" style={{ background: 'rgba(193,68,45,0.2)', color: 'var(--seal-vermillion)', fontFamily: 'var(--font-mono)' }}>
-                Systemic Blocker
-              </span>
-            </div>
-            <p style={{ color: 'rgba(255,255,255,0.7)', fontSize: '0.9rem', marginBottom: '12px' }}>
-              {b.impact}
-            </p>
-            <div style={{ background: 'rgba(255,255,255,0.03)', padding: '12px 14px', borderRadius: '4px', fontSize: '0.85rem' }}>
-              <strong style={{ color: 'var(--brass-gold)' }}>Saarthi Recommended Action: </strong>
-              <span>{b.recommendation}</span>
-            </div>
-          </div>
-        ))}
+      <section className="gov-card" style={{ marginBottom: '1.5rem' }} aria-live="polite">
+        <h2 className="gov-card-title">{district.name}: {(district.unreached - gained).toLocaleString('en-IN')} people not reached</h2>
+        <p>{active.length
+          ? `${gained.toLocaleString('en-IN')} fewer than today, which closes ${((gained / district.unreached) * 100).toFixed(1)}% of the gap.`
+          : 'Select an action below to see its effect.'}</p>
+      </section>
+
+      <div className="gov-actions">
+        {ACTIONS.map(a => {
+          const on = active.includes(a.id);
+          return (
+            <button key={a.id} type="button" className="gov-card gov-action" aria-pressed={on} onClick={() => toggle(a.id)}>
+              <strong>{a.title}</strong>
+              <span>{a.problem}</span>
+              <span>{a.detail}</span>
+              <span className="gov-muted">Causes {district.blockers[a.cause]}% of the gap. Could reach {gain(a).toLocaleString('en-IN')} people.</span>
+              <span className="gov-action-state">{on ? 'Included' : 'Include'}</span>
+            </button>
+          );
+        })}
       </div>
     </div>
   );

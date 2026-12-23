@@ -1,4 +1,4 @@
-import { formatLabel } from './profileUtils';
+import { formatLabel } from './profileUtils.js';
 
 const EVALUATION = {
   eligible: { label: 'Meets the rules', badge: 'badge-eligible', color: 'var(--ledger-green)' },

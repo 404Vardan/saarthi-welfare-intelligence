@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { Suspense, useState } from 'react';
 import { Outlet, Link, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import {
@@ -128,7 +128,7 @@ export default function OperationsLayout() {
 
       {/* MAIN CONTENT */}
       <main className="ops-main">
-        <Outlet />
+        <Suspense fallback={<p className="page-loading" role="status">Loading…</p>}><Outlet /></Suspense>
       </main>
     </div>
   );

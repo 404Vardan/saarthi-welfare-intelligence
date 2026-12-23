@@ -38,7 +38,7 @@ export default function GovLogin() {
       if (res.role === 'government' || res.role === 'admin') {
         navigate(redirectPath, { replace: true });
       } else {
-        setErrorMsg('Access denied. This portal is restricted to authorized government officials. Your account has a "citizen" role.');
+        setErrorMsg('This account is not a government account. Sign in at the citizen portal instead.');
       }
     } else {
       setErrorMsg(res.error || 'Authentication failed. Please check your credentials.');
@@ -48,7 +48,7 @@ export default function GovLogin() {
   const handleForgotPassword = async (e) => {
     e.preventDefault();
     if (!email.trim()) {
-      setErrorMsg('Please enter your official email address.');
+      setErrorMsg('Enter your email address.');
       return;
     }
     setLoading(true);
@@ -114,12 +114,11 @@ export default function GovLogin() {
       }}>
         {/* Header */}
         <div style={{ textAlign: 'center', marginBottom: '2rem' }}>
-          <div style={{ fontSize: '2.5rem', marginBottom: '0.75rem' }}>🏛️</div>
           <h1 style={{ fontFamily: 'var(--font-display)', fontSize: '1.5rem', fontWeight: 700, color: 'white', margin: '0 0 0.25rem 0', letterSpacing: '0.5px' }}>
-            Saarthi Gov Console
+            Government console
           </h1>
-          <p style={{ fontSize: '0.85rem', color: 'rgba(255,255,255,0.5)', margin: 0 }}>
-            Authorized Government Personnel Only
+          <p style={{ fontSize: '0.85rem', color: 'rgba(255,255,255,0.75)', margin: 0 }}>
+            For officials with a Saarthi account
           </p>
         </div>
 
@@ -127,23 +126,24 @@ export default function GovLogin() {
         <div style={{ height: '1px', background: 'linear-gradient(90deg, transparent, rgba(166,135,61,0.3), transparent)', marginBottom: '1.5rem' }} />
 
         {errorMsg && (
-          <div style={{ background: 'rgba(193,68,45,0.15)', color: '#FF6B6B', padding: '10px', borderRadius: '4px', fontSize: '0.85rem', marginBottom: '1rem', border: '1px solid rgba(193,68,45,0.3)' }}>
-            ⚠️ {errorMsg}
+          <div role="alert" style={{ background: 'rgba(193,68,45,0.15)', color: '#FF6B6B', padding: '10px', borderRadius: '4px', fontSize: '0.85rem', marginBottom: '1rem', border: '1px solid rgba(193,68,45,0.3)' }}>
+            {errorMsg}
           </div>
         )}
         {successMsg && (
-          <div style={{ background: 'rgba(34,139,34,0.15)', color: '#90EE90', padding: '10px', borderRadius: '4px', fontSize: '0.85rem', marginBottom: '1rem', border: '1px solid rgba(34,139,34,0.3)' }}>
-            ✓ {successMsg}
+          <div role="status" style={{ background: 'rgba(34,139,34,0.15)', color: '#90EE90', padding: '10px', borderRadius: '4px', fontSize: '0.85rem', marginBottom: '1rem', border: '1px solid rgba(34,139,34,0.3)' }}>
+            {successMsg}
           </div>
         )}
 
         {showForgotPassword ? (
           <form onSubmit={handleForgotPassword}>
             <div className="form-group">
-              <label style={{ display: 'block', marginBottom: '6px', fontSize: '0.85rem', fontWeight: 500, color: 'rgba(255,255,255,0.7)' }}>Official Email Address</label>
+              <label htmlFor="gov-1" style={{ display: 'block', marginBottom: '6px', fontSize: '0.85rem', fontWeight: 500, color: 'rgba(255,255,255,0.7)' }}>Email</label>
               <input
+                id="gov-1"
                 type="email"
-                placeholder="officer@gov.in"
+                autoComplete="email"
                 value={email}
                 onChange={e => setEmail(e.target.value)}
                 required
@@ -160,7 +160,7 @@ export default function GovLogin() {
               color: 'white', border: 'none', borderRadius: '6px', fontWeight: 600, cursor: 'pointer',
               transition: 'all 200ms ease', letterSpacing: '0.5px'
             }}>
-              {loading ? 'Sending...' : 'Send Reset Link'}
+              {loading ? 'Sending...' : 'Send reset link'}
             </button>
             <div style={{ textAlign: 'center', marginTop: '1rem' }}>
               <button
@@ -168,19 +168,20 @@ export default function GovLogin() {
                 onClick={() => { setShowForgotPassword(false); setErrorMsg(''); setSuccessMsg(''); }}
                 style={{ background: 'none', border: 'none', color: 'var(--brass-gold)', cursor: 'pointer', fontSize: '0.85rem' }}
               >
-                ← Back to Sign In
+                Back to sign in
               </button>
             </div>
           </form>
         ) : (
           <form onSubmit={handleLogin}>
             <div style={{ marginBottom: '1rem' }}>
-              <label style={{ display: 'block', marginBottom: '6px', fontSize: '0.85rem', fontWeight: 500, color: 'rgba(255,255,255,0.7)', letterSpacing: '0.3px' }}>
-                Official Email (.gov.in / .nic.in)
+              <label htmlFor="gov-2" style={{ display: 'block', marginBottom: '6px', fontSize: '0.85rem', fontWeight: 500, color: 'rgba(255,255,255,0.7)', letterSpacing: '0.3px' }}>
+                Email
               </label>
               <input
+                id="gov-2"
                 type="email"
-                placeholder="officer@collectorate.gov.in"
+                autoComplete="email"
                 value={email}
                 onChange={e => setEmail(e.target.value)}
                 required
@@ -194,12 +195,13 @@ export default function GovLogin() {
             </div>
 
             <div style={{ marginBottom: '1rem' }}>
-              <label style={{ display: 'block', marginBottom: '6px', fontSize: '0.85rem', fontWeight: 500, color: 'rgba(255,255,255,0.7)', letterSpacing: '0.3px' }}>
-                Security Key / Password
+              <label htmlFor="gov-3" style={{ display: 'block', marginBottom: '6px', fontSize: '0.85rem', fontWeight: 500, color: 'rgba(255,255,255,0.7)', letterSpacing: '0.3px' }}>
+                Password
               </label>
               <input
+                id="gov-3"
                 type="password"
-                placeholder="Enter your password"
+                autoComplete="current-password"
                 value={password}
                 onChange={e => setPassword(e.target.value)}
                 required
@@ -218,7 +220,7 @@ export default function GovLogin() {
                 onClick={() => { setShowForgotPassword(true); setErrorMsg(''); }}
                 style={{ background: 'none', border: 'none', color: 'var(--brass-gold)', cursor: 'pointer', fontSize: '0.8rem' }}
               >
-                Forgot Password?
+                Forgot password?
               </button>
             </div>
 
@@ -230,18 +232,18 @@ export default function GovLogin() {
               cursor: loading ? 'not-allowed' : 'pointer',
               letterSpacing: '0.5px', transition: 'all 200ms ease'
             }}>
-              {loading ? 'Authenticating...' : 'Sign In to Government Console →'}
+              {loading ? 'Signing in…' : 'Sign in'}
             </button>
           </form>
         )}
 
         {/* 1-Click Evaluator Access for Professors & Reviewers */}
         <div style={{ marginTop: '1.5rem', paddingTop: '1.25rem', borderTop: '1px solid rgba(255,255,255,0.1)' }}>
-          <div style={{ fontSize: '0.78rem', fontFamily: 'var(--font-mono)', color: 'var(--brass-gold)', textTransform: 'uppercase', letterSpacing: '1px', marginBottom: '8px', textAlign: 'center', fontWeight: 700 }}>
-            ⚡ Evaluator 1-Click Access (Viva & Review Mode)
+          <div style={{ fontSize: '0.78rem', fontFamily: 'var(--font-mono)', color: 'var(--brass-gold)', marginBottom: '8px', textAlign: 'center', fontWeight: 700 }}>
+            Try the demo
           </div>
-          <p style={{ fontSize: '0.75rem', color: 'rgba(255,255,255,0.6)', textAlign: 'center', margin: '0 0 10px 0' }}>
-            Instant role-authorized bypass for reviewers without requiring database credentials:
+          <p style={{ fontSize: '0.75rem', color: 'rgba(255,255,255,0.75)', textAlign: 'center', margin: '0 0 10px 0' }}>
+            Sample data only. No account needed.
           </p>
           <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
             <button
@@ -266,8 +268,8 @@ export default function GovLogin() {
                 alignItems: 'center'
               }}
             >
-              <span>🏛️ District Collector (IAS)</span>
-              <span style={{ fontSize: '0.7rem', color: 'rgba(255,255,255,0.5)' }}>Surat District →</span>
+              <span>District Collector</span>
+              <span style={{ fontSize: '0.78rem', color: 'rgba(255,255,255,0.75)' }}>Open</span>
             </button>
 
             <button
@@ -292,31 +294,21 @@ export default function GovLogin() {
                 alignItems: 'center'
               }}
             >
-              <span>🇮🇳 Joint Secretary (DBT)</span>
-              <span style={{ fontSize: '0.7rem', color: 'rgba(255,255,255,0.5)' }}>National View →</span>
+              <span>Joint Secretary</span>
+              <span style={{ fontSize: '0.78rem', color: 'rgba(255,255,255,0.75)' }}>Open</span>
             </button>
           </div>
         </div>
 
         <div style={{ marginTop: '1.25rem', paddingTop: '0.75rem', borderTop: '1px solid rgba(255,255,255,0.08)', textAlign: 'center', fontSize: '0.75rem', color: 'rgba(255,255,255,0.3)' }}>
-          🔒 This portal requires a government-authorized Saarthi account.
+          Saarthi is an academic project and is not run by any government.
         </div>
-      </div>
-
-      {/* Classification banner */}
-      <div style={{
-        position: 'relative', zIndex: 1, marginTop: '1.5rem',
-        fontSize: '0.7rem', color: 'rgba(255,255,255,0.25)',
-        fontFamily: 'var(--font-mono)', letterSpacing: '1px', textTransform: 'uppercase',
-        textAlign: 'center'
-      }}>
-        UNCLASSIFIED // DEMO ENVIRONMENT
       </div>
 
       {/* Back link */}
       <div style={{ position: 'relative', zIndex: 1, marginTop: '1rem', textAlign: 'center' }}>
-        <Link to="/" style={{ color: 'rgba(255,255,255,0.4)', fontSize: '0.85rem', textDecoration: 'none' }}>
-          ← Back to Saarthi Home
+        <Link to="/" style={{ color: 'rgba(255,255,255,0.75)', fontSize: '0.85rem', textDecoration: 'none' }}>
+          Back to Saarthi home
         </Link>
       </div>
     </div>
