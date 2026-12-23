@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState, useCallback } from 'react';
+import { useSchemes } from '../context/SchemeContext';
 import { Link } from 'react-router-dom';
 import { 
   ArrowRight, 
@@ -31,48 +32,49 @@ const SEQUENCE_STEPS = [
   {
     step: 1,
     title: 'Fragmented Information',
-    desc: 'Welfare data scattered across disconnected ministries, schemes, rules, and gazettes.',
-    badge: 'STATE 01 · DISCONNECTED'
+    desc: 'Welfare details are spread across ministries, schemes and notices.',
+    badge: 'STEP 1 OF 7'
   },
   {
     step: 2,
     title: 'Relationships Forming',
-    desc: 'Saarthi maps underlying relationships between department mandates and statutory schemes.',
-    badge: 'STATE 02 · MAPPING'
+    desc: 'Saarthi links each department to the schemes it runs.',
+    badge: 'STEP 2 OF 7'
   },
   {
     step: 3,
-    title: 'Citizen Node Active',
-    desc: 'A citizen profile is anchored at the center of the intelligence architecture.',
-    badge: 'STATE 03 · CITIZEN-CENTRIC'
+    title: 'You at the Centre',
+    desc: 'Your profile sits at the centre.',
+    badge: 'STEP 3 OF 7'
   },
   {
     step: 4,
-    title: 'Profile Synthesis',
-    desc: 'Demographic attributes—age, location, income, occupation—are structured.',
-    badge: 'STATE 04 · ATTRIBUTE STRUCTURING'
+    title: 'Your Details',
+    desc: 'Your age, place, income and work are read together.',
+    badge: 'STEP 4 OF 7'
   },
   {
     step: 5,
-    title: 'Scheme Illumination',
-    desc: 'Deterministic eligibility algorithms evaluate against verified government rules.',
-    badge: 'STATE 05 · RELEVANCE ILLUMINATION'
+    title: 'Matching Schemes',
+    desc: 'The rules of each scheme are checked against your answers.',
+    badge: 'STEP 5 OF 7'
   },
   {
     step: 6,
     title: 'Verified Pathway',
-    desc: 'Citizen → Profile → Eligibility → Scheme → Official Portal pathway finalized.',
-    badge: 'STATE 06 · PATHWAY COMPLETE'
+    desc: 'You see what fits, what to bring and where to apply.',
+    badge: 'STEP 6 OF 7'
   },
   {
     step: 7,
-    title: 'Living Intelligence',
-    desc: 'The network settles into a continuous, calm institutional state.',
-    badge: 'STATE 07 · ACTIVE SYSTEM'
+    title: 'Always Up to Date',
+    desc: 'Results update whenever your profile changes.',
+    badge: 'STEP 7 OF 7'
   }
 ];
 
 export default function HeroNetwork() {
+  const { schemes } = useSchemes();
   const canvasRef = useRef(null);
   const containerRef = useRef(null);
   const animFrameId = useRef(null);
@@ -471,10 +473,10 @@ export default function HeroNetwork() {
       <div className="hero-tech-strip">
         <div className="hero-tech-tag">
           <span className="tech-dot" aria-hidden="true" />
-          <span>NWIS // NATIONAL WELFARE INTELLIGENCE SYSTEM</span>
+          <span>AN ACADEMIC WELFARE PROJECT</span>
         </div>
         <div className="hero-tech-engine">
-          <span>DETERMINISTIC RULE ENGINE · 100% EXPLAINABLE PROVENANCE</span>
+          <span>EVERY RESULT SHOWS ITS REASONS</span>
         </div>
       </div>
 
@@ -484,7 +486,7 @@ export default function HeroNetwork() {
         <div className="hero-content-column">
           <div className="hero-kicker-wrap">
             <span className="hero-kicker-badge">CITIZEN WELFARE PLATFORM</span>
-            <span className="hero-kicker-sub">NO INFORMATION ASYMMETRY</span>
+            <span className="hero-kicker-sub">CENTRAL AND STATE SCHEMES</span>
           </div>
 
           <h1 className="hero-brand-headline">
@@ -493,15 +495,15 @@ export default function HeroNetwork() {
           </h1>
 
           <p className="hero-lead-statement">
-            One intelligent layer between citizens and the welfare they need to navigate. Saarthi connects your verified profile to statutory entitlements, computes explainable eligibility, and audits document readiness before you apply.
+            Answer a few questions about yourself. Saarthi checks them against the rules of each scheme, shows which ones fit and why, and lists the documents you still need.
           </p>
 
           {/* Principle callout */}
           <div className="hero-principle-quote">
             <span className="principle-mark">"</span>
             <div>
-              <strong>AI assists with natural understanding.</strong>
-              <span> Verified government rules remain authoritative for eligibility.</span>
+              <strong>AI only helps explain.</strong>
+              <span> Written rules decide every result.</span>
             </div>
           </div>
 
@@ -520,18 +522,18 @@ export default function HeroNetwork() {
           {/* Live System State Indicators */}
           <div className="hero-status-strip">
             <div className="status-item">
-              <span className="status-label">Ingested Schemes</span>
-              <span className="status-val">Verified Gazettes</span>
+              <span className="status-label">Schemes</span>
+              <span className="status-val">{schemes.length} listed</span>
             </div>
             <div className="status-divider" />
             <div className="status-item">
-              <span className="status-label">Evaluation Logic</span>
-              <span className="status-val">Deterministic Rules</span>
+              <span className="status-label">Results</span>
+              <span className="status-val">Rule by rule</span>
             </div>
             <div className="status-divider" />
             <div className="status-item">
-              <span className="status-label">Official Portals</span>
-              <span className="status-val">Direct Redirection</span>
+              <span className="status-label">Applying</span>
+              <span className="status-val">Links to official sites</span>
             </div>
           </div>
         </div>
@@ -579,7 +581,7 @@ export default function HeroNetwork() {
             {/* Bottom Sequence Narration & Interactive Step Pills */}
             <div className="network-sequence-footer">
               <div className="sequence-text-box">
-                <div className="sequence-step-num">STAGE 0{currentStep} // {activeStepMeta.title}</div>
+                <div className="sequence-step-num">{activeStepMeta.title}</div>
                 <div className="sequence-step-desc">{activeStepMeta.desc}</div>
               </div>
 
@@ -607,7 +609,7 @@ export default function HeroNetwork() {
           {/* Footnote on official application boundaries */}
           <div className="hero-caveat-note">
             <ShieldCheck size={13} style={{ color: 'var(--ledger-green)', flexShrink: 0 }} />
-            <span>Saarthi is an independent intelligence layer. Applications are completed directly on official state & central portals.</span>
+            <span>Saarthi is independent of the government. You finish each application on the official site.</span>
           </div>
         </div>
       </div>

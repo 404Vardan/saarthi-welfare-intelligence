@@ -1,3 +1,5 @@
+import { withKnownConditions } from './schemeConditions.js';
+
 /**
  * Saarthi Deterministic Eligibility & Welfare Intelligence Engine
  * 
@@ -847,7 +849,8 @@ export const EligibilityEngine = {
   /**
    * Evaluates a full Scheme against a Citizen Profile + Household + Documents Context
    */
-  evaluateScheme(citizen = {}, householdMembers = [], scheme = {}, citizenDocuments = []) {
+  evaluateScheme(citizen = {}, householdMembers = [], registryScheme = {}, citizenDocuments = []) {
+    const scheme = withKnownConditions(registryScheme);
     const context = this.buildContext(citizen, householdMembers, citizenDocuments);
 
     const ast = this.resolveRules(scheme);

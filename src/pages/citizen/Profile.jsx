@@ -102,7 +102,7 @@ const SECTIONS = [
     id: 'health', title: 'secHealth', note: 'Saarthi never asks for medical records.',
     fields: [
       { name: 'has_pmjay_or_state_cover', label: 'Do you have Ayushman Bharat or state health cover?', options: YES_NO_UNSURE },
-      { name: 'is_pregnant_or_lactating', label: 'Is there a pregnant or nursing mother at home?', options: [...YES_NO, ...PRIVATE] }
+      { name: 'is_pregnant_or_lactating', label: 'Are you pregnant or nursing a baby?', when: p => p?.gender !== 'male', options: [...YES_NO, ...PRIVATE] }
     ]
   },
   {

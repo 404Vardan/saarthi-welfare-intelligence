@@ -133,3 +133,40 @@
     padding: 8px 6px;
   }
 }
+
+/* Shared pieces of the government pages */
+.gov-head { display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 12px; margin-bottom: 1rem; }
+.gov-head > :first-child { flex: 1 1 260px; min-width: 0; }
+.gov-head .gov-page-subtitle { margin-bottom: 0; }
+.gov-page-subtitle { color: rgba(255, 255, 255, 0.72); }
+.gov-card-title { font-family: var(--font-display); font-size: 1.15rem; margin-bottom: 1rem; }
+.gov-content .gov-card p { color: rgba(255, 255, 255, 0.85); font-size: 0.9rem; }
+.gov-content .gov-muted, .gov-content .gov-card p.gov-muted { color: rgba(255, 255, 255, 0.68); font-size: 0.8rem; font-weight: 400; }
+.gov-content a:not(.gov-nav-link):not(.ops-btn) { color: #E2C275; }
+.gov-bad { color: #FF9C85; font-weight: 600; }
+.gov-warn { color: #E2C275; font-weight: 600; }
+.gov-figure { font-size: 1.6rem; font-weight: 700; color: #FFFFFF; }
+.gov-table-wrap { overflow-x: auto; }
+.gov-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  padding: 10px 0;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  font-size: 0.9rem;
+}
+.gov-row > :first-child { flex: 1 1 180px; min-width: 0; }
+.gov-bar { height: 6px; background: rgba(255, 255, 255, 0.12); border-radius: 3px; }
+.gov-bar > div { height: 100%; background: #C9A856; border-radius: 3px; }
+.gov-link-btn { padding: 2px 0; background: none; border: 0; font: inherit; font-weight: 700; color: #FFFFFF; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.gov-slider { display: block; margin-bottom: 1.5rem; }
+.gov-slider > span { display: flex; justify-content: space-between; margin-bottom: 8px; font-size: 0.9rem; }
+.gov-actions { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(280px, 100%), 1fr)); gap: 1rem; }
+.gov-action { display: flex; flex-direction: column; gap: 8px; font: inherit; font-size: 0.88rem; text-align: left; cursor: pointer; }
+.gov-action strong { font-size: 1.05rem; }
+.gov-action[aria-pressed="true"] { border-color: #C9A856; background: #1A3050; }
+.gov-action-state { margin-top: auto; padding-top: 6px; font-weight: 700; color: #E2C275; }
+.gov-grid-2 > * { min-width: 0; }
+.gov-content { min-width: 0; }

@@ -160,10 +160,10 @@ const telanganaStudent = {
 const rtfScheme = canonicalSeedSchemes.find(s => s.scheme_code === 'TS-EPASS-RTF');
 const evalStudent = EligibilityEngine.evaluateScheme(telanganaStudent, [], rtfScheme, []);
 console.log(`   - Telangana Student on TS-EPASS-RTF: status = ${evalStudent.status} (match = ${evalStudent.matchPercentage}%)`);
-if (evalStudent.status === 'eligible') {
-  console.log(`     ✓ PASS: Correctly evaluated as ELIGIBLE for TS Fee Reimbursement`);
+if (evalStudent.status === 'partially_verified') {
+  console.log(`     ✓ PASS: Correctly evaluated as meeting the checked rules for TS Fee Reimbursement`);
 } else {
-  console.error(`     ✗ FAIL: Expected eligible, got ${evalStudent.status}`);
+  console.error(`     ✗ FAIL: Expected partially_verified, got ${evalStudent.status}`);
 }
 
 // Persona B: Unorganized Campus Security Guard in Telangana earning ₹2,16,000/yr (₹18,000/month)
@@ -179,10 +179,10 @@ const campusGuard = {
 const tsAccidentScheme = canonicalSeedSchemes.find(s => s.scheme_code === 'TS-UNORG-ACCIDENT');
 const evalGuard = EligibilityEngine.evaluateScheme(campusGuard, [], tsAccidentScheme, []);
 console.log(`   - Campus Guard on TS-UNORG-ACCIDENT: status = ${evalGuard.status} (match = ${evalGuard.matchPercentage}%)`);
-if (evalGuard.status === 'eligible') {
-  console.log(`     ✓ PASS: Correctly evaluated as ELIGIBLE for TS Unorganized Worker Accident Scheme`);
+if (evalGuard.status === 'partially_verified') {
+  console.log(`     ✓ PASS: Correctly evaluated as meeting the checked rules for TS Unorganized Worker Accident Scheme`);
 } else {
-  console.error(`     ✗ FAIL: Expected eligible, got ${evalGuard.status}`);
+  console.error(`     ✗ FAIL: Expected partially_verified, got ${evalGuard.status}`);
 }
 
 // Persona C: Postdoctoral Researcher with PhD degree
@@ -196,10 +196,10 @@ const postdocResearcher = {
 const npdfScheme = canonicalSeedSchemes.find(s => s.scheme_code === 'GOI-SERB-NPDF');
 const evalPostdoc = EligibilityEngine.evaluateScheme(postdocResearcher, [], npdfScheme, []);
 console.log(`   - Postdoc on GOI-SERB-NPDF: status = ${evalPostdoc.status} (match = ${evalPostdoc.matchPercentage}%)`);
-if (evalPostdoc.status === 'eligible') {
-  console.log(`     ✓ PASS: Correctly evaluated as ELIGIBLE for National Postdoctoral Fellowship`);
+if (evalPostdoc.status === 'partially_verified') {
+  console.log(`     ✓ PASS: Correctly evaluated as meeting the checked rules for National Postdoctoral Fellowship`);
 } else {
-  console.error(`     ✗ FAIL: Expected eligible, got ${evalPostdoc.status}`);
+  console.error(`     ✗ FAIL: Expected partially_verified, got ${evalPostdoc.status}`);
 }
 
 // Persona D: High Income ineligible test

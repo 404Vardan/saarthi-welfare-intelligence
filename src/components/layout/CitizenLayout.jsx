@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { Suspense, useState } from 'react';
 import { NavLink, Outlet, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import { useLanguage } from '../../context/LanguageContext';
@@ -274,7 +274,7 @@ export default function CitizenLayout() {
         <Breadcrumbs />
         {isDemo && <SampleDataNote>You are using a fictional demo persona. Changes stay in this browser and nothing is sent to a government office.</SampleDataNote>}
         <ErrorNote message={dataError} onRetry={reloadData} />
-        <Outlet />
+        <Suspense fallback={<p className="page-loading" role="status">Loading…</p>}><Outlet /></Suspense>
       </main>
 
       {/* Mobile Persistent Bottom Navigation Bar (< 1024px) */}

@@ -1,65 +1,58 @@
-import React from 'react';
+import React, { Suspense, lazy } from 'react';
 import { Routes, Route, Navigate } from 'react-router-dom';
 import { Analytics } from '@vercel/analytics/react';
-
-// Layouts
 import PublicLayout from './components/layout/PublicLayout';
 import CitizenLayout from './components/layout/CitizenLayout';
 import GovernmentLayout from './components/layout/GovernmentLayout';
 import OperationsLayout from './components/layout/OperationsLayout';
 import ProtectedRoute from './components/common/ProtectedRoute';
-
-// Landing & Public Pages
 import LandingPage from './pages/landing/LandingPage';
-import PrivacyPolicy from './pages/landing/PrivacyPolicy';
-import TermsOfService from './pages/landing/TermsOfService';
-import BetaGuide from './pages/landing/BetaGuide';
-
-// Citizen Pages
-import CitizenDashboard from './pages/citizen/Dashboard';
-import CitizenOnboarding from './pages/citizen/Onboarding';
-import CitizenProfile from './pages/citizen/Profile';
-import CitizenHousehold from './pages/citizen/Household';
-import CitizenBenefits from './pages/citizen/Benefits';
-import CitizenActionPlan from './pages/citizen/ActionPlan';
-import CitizenExplorer from './pages/citizen/Explorer';
-import CitizenSchemeDetail from './pages/citizen/SchemeDetail';
-import CitizenRecommendations from './pages/citizen/Recommendations';
-import CitizenCompare from './pages/citizen/Compare';
-import CitizenDocuments from './pages/citizen/Documents';
-import CitizenApplications from './pages/citizen/Applications';
-import CitizenAssistant from './pages/citizen/Assistant';
-import CitizenNotifications from './pages/citizen/Notifications';
-import CitizenSettings from './pages/citizen/Settings';
 import CitizenLogin from './pages/citizen/Login';
 
-// Government Pages
-import GovDashboard from './pages/government/Dashboard';
-import GovDistricts from './pages/government/Districts';
-import GovPolicyLab from './pages/government/PolicyLab';
-import GovGapAnalysis from './pages/government/GapAnalysis';
-import GovFraud from './pages/government/Fraud';
-import GovPerformance from './pages/government/Performance';
-import GovReports from './pages/government/Reports';
-import GovAudit from './pages/government/Audit';
-import GovSettings from './pages/government/Settings';
-import GovLogin from './pages/government/Login';
-
-// Operations Pages
-import OpsDashboard from './pages/operations/Dashboard';
-import OpsRegistry from './pages/operations/Registry';
-import OpsSchemeDetail from './pages/operations/SchemeDetail';
-import OpsVerification from './pages/operations/Verification';
-import OpsAddScheme from './pages/operations/AddScheme';
-import OpsUsers from './pages/operations/Users';
-import OpsAuditLogs from './pages/operations/AuditLogs';
-import OpsSystemHealth from './pages/operations/SystemHealth';
-import OpsAnalytics from './pages/operations/Analytics';
-import OpsLogin from './pages/operations/Login';
+// Each page is downloaded when it is first opened
+const PrivacyPolicy = lazy(() => import('./pages/landing/PrivacyPolicy'));
+const TermsOfService = lazy(() => import('./pages/landing/TermsOfService'));
+const BetaGuide = lazy(() => import('./pages/landing/BetaGuide'));
+const CitizenDashboard = lazy(() => import('./pages/citizen/Dashboard'));
+const CitizenOnboarding = lazy(() => import('./pages/citizen/Onboarding'));
+const CitizenProfile = lazy(() => import('./pages/citizen/Profile'));
+const CitizenHousehold = lazy(() => import('./pages/citizen/Household'));
+const CitizenBenefits = lazy(() => import('./pages/citizen/Benefits'));
+const CitizenActionPlan = lazy(() => import('./pages/citizen/ActionPlan'));
+const CitizenExplorer = lazy(() => import('./pages/citizen/Explorer'));
+const CitizenSchemeDetail = lazy(() => import('./pages/citizen/SchemeDetail'));
+const CitizenRecommendations = lazy(() => import('./pages/citizen/Recommendations'));
+const CitizenCompare = lazy(() => import('./pages/citizen/Compare'));
+const CitizenDocuments = lazy(() => import('./pages/citizen/Documents'));
+const CitizenApplications = lazy(() => import('./pages/citizen/Applications'));
+const CitizenAssistant = lazy(() => import('./pages/citizen/Assistant'));
+const CitizenNotifications = lazy(() => import('./pages/citizen/Notifications'));
+const CitizenSettings = lazy(() => import('./pages/citizen/Settings'));
+const GovDashboard = lazy(() => import('./pages/government/Dashboard'));
+const GovDistricts = lazy(() => import('./pages/government/Districts'));
+const GovPolicyLab = lazy(() => import('./pages/government/PolicyLab'));
+const GovGapAnalysis = lazy(() => import('./pages/government/GapAnalysis'));
+const GovFraud = lazy(() => import('./pages/government/Fraud'));
+const GovPerformance = lazy(() => import('./pages/government/Performance'));
+const GovReports = lazy(() => import('./pages/government/Reports'));
+const GovAudit = lazy(() => import('./pages/government/Audit'));
+const GovSettings = lazy(() => import('./pages/government/Settings'));
+const GovLogin = lazy(() => import('./pages/government/Login'));
+const OpsDashboard = lazy(() => import('./pages/operations/Dashboard'));
+const OpsRegistry = lazy(() => import('./pages/operations/Registry'));
+const OpsSchemeDetail = lazy(() => import('./pages/operations/SchemeDetail'));
+const OpsVerification = lazy(() => import('./pages/operations/Verification'));
+const OpsAddScheme = lazy(() => import('./pages/operations/AddScheme'));
+const OpsUsers = lazy(() => import('./pages/operations/Users'));
+const OpsAuditLogs = lazy(() => import('./pages/operations/AuditLogs'));
+const OpsSystemHealth = lazy(() => import('./pages/operations/SystemHealth'));
+const OpsAnalytics = lazy(() => import('./pages/operations/Analytics'));
+const OpsLogin = lazy(() => import('./pages/operations/Login'));
 
 export default function App() {
   return (
     <>
+    <Suspense fallback={<p className="page-loading" role="status">Loading…</p>}>
     <Routes>
       {/* 1. Public Landing & Legal */}
       <Route element={<PublicLayout />}>
@@ -144,6 +137,7 @@ export default function App() {
       {/* Fallback */}
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
+    </Suspense>
     <Analytics />
     </>
   );

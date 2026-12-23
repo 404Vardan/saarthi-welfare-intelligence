@@ -2,6 +2,7 @@
  * Regression suite for eligibility, documents, profile persistence and demo-mode logic.
  * Runs without a backend:  npm test
  */
+import { withKnownConditions } from '../src/engine/schemeConditions.js';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
@@ -182,10 +183,37 @@ test('partial database rows never replace the verified bundled rules', () => {
 });
 
 /* ── Edge function parity ── */
-test('the edge function ships the same engine as the app', () => {
+test('the edge function bundles the same engine', () => {
   const read = p => readFileSync(new URL(p, import.meta.url), 'utf8');
-  assert.equal(read('../supabase/functions/_shared/eligibilityEngine.js'), read('../src/engine/eligibilityEngine.js'),
-    'run: npm run sync:engine');
+  for (const file of ['eligibilityEngine.js', 'schemeConditions.js']) {
+    assert.equal(read(`../supabase/functions/_shared/${file}`), read(`../src/engine/${file}`), 'run: npm run sync:engine');
+  }
+});
+
+/* ── Conditions the short rule sets leave out ── */
+const statusOf = (persona, id, changes = {}) => {
+  const p = STATUTORY_TEST_PERSONAS[persona];
+  const scheme = canonicalSeedSchemes.find(s => s.id === id);
+  return Engine.evaluateScheme({ ...p.profile, ...changes }, p.household, scheme, p.documents).status;
+};
+test('maternity and widow schemes test pregnancy and widowhood, not only gender', () => {
+  assert.equal(statusOf('senior', 'jsy-013'), 'not_eligible');
+  assert.equal(statusOf('woman_head', 'jsy-013'), 'eligible');
+  assert.equal(statusOf('woman_head', 'jsy-013', { is_pregnant_or_lactating: undefined }), 'insufficient_data');
+  assert.equal(statusOf('woman_head', 'jsy-013', { is_pregnant_or_lactating: 'prefer_not_to_say' }), 'insufficient_data');
+  assert.equal(statusOf('senior', 'nsap-ignwps-140'), 'eligible');
+  assert.equal(statusOf('senior', 'nsap-ignwps-140', { marital_status: 'married' }), 'not_eligible');
+});
+test('a scheme with a condition the passport cannot check is never reported as fully eligible', () => {
+  assert.equal(statusOf('senior', 'nikshay-015'), 'partially_verified');
+  assert.equal(statusOf('farmer', 'pmmsy-006'), 'partially_verified');
+  assert.equal(statusOf('farmer', 'pm-kisan-001'), 'eligible');
+});
+test('known conditions apply to database rows and are safe to apply twice', () => {
+  const bundled = canonicalSeedSchemes.find(s => s.id === 'pm-ujjwala-018');
+  assert.deepEqual(withKnownConditions(bundled), bundled);
+  const row = { id: 'a-uuid', scheme_code: bundled.scheme_code, ast_rules: { combinator: 'AND', rules: [{ field: 'citizen.gender', op: 'EQ', value: 'female' }] } };
+  assert.equal(Engine.evaluateScheme({ gender: 'female', has_lpg_connection: 'yes' }, [], row, []).status, 'not_eligible');
 });
 
 /* ── Profile persistence ── */
@@ -224,7 +252,7 @@ test('every persona qualifies for the schemes its card advertises', () => {
   for (const [key, pattern] of Object.entries(targets)) {
     const p = STATUTORY_TEST_PERSONAS[key];
     const res = Engine.evaluateEligibility(p.profile, p.household, canonicalSeedSchemes, p.documents);
-    const hit = res.find(r => pattern.test(r.schemeName) && r.status === 'eligible');
+    const hit = res.find(r => pattern.test(r.schemeName) && ['eligible', 'partially_verified'].includes(r.status));
     assert.ok(hit, `${key}: ${JSON.stringify(res.filter(r => pattern.test(r.schemeName)).map(r => [r.schemeName, r.status, r.ruleBreakdown.filter(b => b.status !== 'passed').map(b => b.rule)]))}`);
   }
 });

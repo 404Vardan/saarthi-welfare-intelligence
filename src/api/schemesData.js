@@ -1,3 +1,4 @@
+import { withKnownConditions } from '../engine/schemeConditions.js';
 import { supabase } from './supabaseClient.js';
 import { extendedSchemes } from './extendedSchemes.js';
 import { campusPilotSchemes } from './campusPilotSchemes.js';
@@ -11,7 +12,7 @@ import { DEMO_REGISTRY_KEYS, isDemoSession, readJson, writeJson } from '../utils
 
 // Helper to generate canonical scheme object
 function createScheme(data) {
-  return {
+  return withKnownConditions({
     id: data.id,
     scheme_code: data.scheme_code,
     official_name: data.official_name || data.name,
@@ -83,7 +84,7 @@ function createScheme(data) {
     effective_from: data.effective_from || '2020-01-01',
     last_verified_at: data.last_verified_at || '2026-09-01T00:00:00Z',
     status: data.status || 'active'
-  };
+  });
 }
 
 // 50+ BASE CANONICAL SCHEMES DATASET
@@ -601,7 +602,7 @@ const baseSeedSchemes = [
       combinator: 'AND',
       label: 'PM Surya Ghar Eligibility',
       rules: [
-        { field: 'citizen.house_ownership', op: 'IN', value: ['pucca', 'kuccha'], label: 'Applicant Owns Residential House / Roof Rights', impact: 'critical' }
+        { field: 'citizen.house_ownership', op: 'IN', value: ['pucca', 'semi_pucca', 'kuccha'], label: 'Applicant Owns Residential House / Roof Rights', impact: 'critical' }
       ]
     },
     rules: { house_ownership: ['pucca', 'kuccha'] },

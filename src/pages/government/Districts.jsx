@@ -1,172 +1,69 @@
-import React, { useState, useEffect } from 'react';
-import { GovAnalyticsAPI } from '../../api/govAnalyticsApi';
-import { MapPin, AlertTriangle, CheckCircle2, ShieldAlert } from 'lucide-react';
+import React, { useState } from 'react';
+import { SampleDataNote } from '../../components/common/PageStates';
+import { BLOCKER_LABELS, sampleDistricts } from '../../data/sampleDelivery';
+import { readGovSettings } from '../../utils/govSettings';
+
+const count = n => n.toLocaleString('en-IN');
+const STATES = [...new Set(sampleDistricts.map(d => d.state))].sort();
 
 export default function GovDistricts() {
-  const [selectedState, setSelectedState] = useState('All');
-  const [districts, setDistricts] = useState([]);
-  const [selectedDistrict, setSelectedDistrict] = useState(null);
+  const [state, setState] = useState('All');
+  const [selectedId, setSelectedId] = useState(sampleDistricts[0].id);
+  const { gapAlert } = readGovSettings();
 
-  useEffect(() => {
-    async function load() {
-      const data = await GovAnalyticsAPI.fetchDistrictIntelligence(selectedState);
-      setDistricts(data);
-      if (data.length > 0) setSelectedDistrict(data[0]);
-    }
-    load();
-  }, [selectedState]);
+  const districts = sampleDistricts.filter(d => state === 'All' || d.state === state);
+  const selected = districts.find(d => d.id === selectedId) || districts[0];
 
   return (
     <div>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.5rem', flexWrap: 'wrap', gap: '12px' }}>
+      <div className="gov-head">
         <div>
-          <div style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', padding: '3px 8px', borderRadius: '4px', background: 'rgba(197, 160, 89, 0.12)', color: 'var(--brass-gold)', fontSize: '0.72rem', fontWeight: 700, marginBottom: '6px', border: '1px solid rgba(197, 160, 89, 0.3)' }}>
-            [ADMINISTRATIVE JURISDICTIONAL DATA] NIC AGGREGATE
-          </div>
-          <h1 className="gov-page-title" style={{ margin: 0 }}>District Delivery Intelligence</h1>
-          <p className="gov-page-subtitle" style={{ margin: '4px 0 0 0' }}>
-            Identify specific procedural blockers and trigger targeted welfare delivery interventions.
-          </p>
+          <h1 className="gov-page-title">Districts</h1>
+          <p className="gov-page-subtitle">Compare how many eligible people are reached, and what holds the rest back.</p>
         </div>
-
-        <select
-          className="ops-select"
-          value={selectedState}
-          onChange={e => setSelectedState(e.target.value)}
-          style={{ width: '200px' }}
-        >
-          <option value="All">All States</option>
-          <option value="Gujarat">Gujarat</option>
-          <option value="Uttar Pradesh">Uttar Pradesh</option>
-          <option value="Rajasthan">Rajasthan</option>
-          <option value="Madhya Pradesh">Madhya Pradesh</option>
-          <option value="Kerala">Kerala</option>
+        <select className="ops-select" aria-label="State" value={state} onChange={e => setState(e.target.value)} style={{ width: '200px' }}>
+          <option value="All">All states</option>
+          {STATES.map(s => <option key={s}>{s}</option>)}
         </select>
       </div>
+      <SampleDataNote />
 
-      <div style={{ display: 'grid', gridTemplateColumns: '1.1fr 0.9fr', gap: 'var(--space-6)' }}>
-        {/* District Master Table */}
-        <div className="gov-card" style={{ padding: 0, overflow: 'hidden' }}>
+      <div className="gov-grid-2">
+        <section className="gov-card gov-table-wrap" style={{ padding: 0 }}>
           <table className="gov-table">
-            <thead>
-              <tr>
-                <th>District</th>
-                <th>State</th>
-                <th>Eligible Base</th>
-                <th>Reached</th>
-                <th>Unreached Gap</th>
-              </tr>
-            </thead>
+            <thead><tr><th>District</th><th>Eligible</th><th>Reached</th><th>Gap</th></tr></thead>
             <tbody>
-              {districts.map(d => {
-                const isSelected = selectedDistrict?.id === d.id;
-                return (
-                  <tr
-                    key={d.id}
-                    onClick={() => setSelectedDistrict(d)}
-                    style={{
-                      cursor: 'pointer',
-                      background: isSelected ? 'rgba(166, 135, 61, 0.15)' : 'transparent'
-                    }}
-                  >
-                    <td style={{ fontWeight: 600, color: isSelected ? 'var(--brass-gold)' : 'white' }}>
-                      {d.name} {isSelected && '➔'}
-                    </td>
-                    <td>{d.state}</td>
-                    <td style={{ fontFamily: 'var(--font-mono)' }}>{d.eligible.toLocaleString('en-IN')}</td>
-                    <td style={{ fontFamily: 'var(--font-mono)', color: 'var(--ledger-green)' }}>{d.reached.toLocaleString('en-IN')}</td>
-                    <td style={{ fontFamily: 'var(--font-mono)', color: 'var(--seal-vermillion)', fontWeight: 600 }}>{d.gapPct}</td>
-                  </tr>
-                );
-              })}
+              {districts.map(d => (
+                <tr key={d.id} style={d.id === selected.id ? { background: 'rgba(201, 168, 86, 0.16)' } : undefined}>
+                  <td>
+                    <button type="button" className="gov-link-btn" aria-pressed={d.id === selected.id} onClick={() => setSelectedId(d.id)}>{d.name}</button>
+                    <div className="gov-muted">{d.state}</div>
+                  </td>
+                  <td>{count(d.eligible)}</td>
+                  <td>{count(d.reached)}</td>
+                  <td className={d.gap > gapAlert ? 'gov-bad' : ''}>{d.gap}%{d.gap > gapAlert && <span className="sr-only"> above the alert level</span>}</td>
+                </tr>
+              ))}
             </tbody>
           </table>
-        </div>
+          <p className="gov-muted" style={{ padding: '12px 14px' }}>Gaps above {gapAlert}% are shown in red. You can change this in Settings.</p>
+        </section>
 
-        {/* Selected District Deep Drilldown & Intervention */}
-        {selectedDistrict && (
-          <div className="gov-card">
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', borderBottom: '1px solid rgba(255,255,255,0.1)', paddingBottom: '12px', marginBottom: '16px' }}>
-              <div>
-                <span style={{ fontSize: '10.5px', fontFamily: 'var(--font-mono)', color: 'var(--brass-gold)', textTransform: 'uppercase' }}>
-                  District Intelligence Dossier
-                </span>
-                <h2 style={{ fontFamily: 'var(--font-display)', fontSize: '22px', color: 'white', margin: '2px 0 0 0' }}>
-                  {selectedDistrict.name}, {selectedDistrict.state}
-                </h2>
+        <section className="gov-card" aria-live="polite">
+          <h2 className="gov-card-title">{selected.name}, {selected.state}</h2>
+          <p style={{ marginBottom: '1.25rem' }}>{count(selected.unreached)} of {count(selected.eligible)} eligible people are not reached.</p>
+          <h3 style={{ fontSize: '0.95rem', marginBottom: '10px' }}>What holds them back</h3>
+          <div className="stack" style={{ gap: '12px', marginBottom: '1.25rem' }}>
+            {BLOCKER_LABELS.map((label, i) => (
+              <div key={label}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.85rem', marginBottom: '4px' }}><span>{label}</span><span>{selected.blockers[i]}%</span></div>
+                <div className="gov-bar"><div style={{ width: `${selected.blockers[i]}%` }} /></div>
               </div>
-              <span className="badge" style={{ background: 'rgba(193,68,45,0.2)', color: 'var(--seal-vermillion)', fontFamily: 'var(--font-mono)' }}>
-                {selectedDistrict.gapPct} Unreached Gap
-              </span>
-            </div>
-
-            {/* Gap Metrics */}
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '10px', marginBottom: '20px', textAlign: 'center' }}>
-              <div style={{ background: 'rgba(255,255,255,0.03)', padding: '10px', borderRadius: '4px' }}>
-                <div style={{ fontSize: '10px', color: 'rgba(255,255,255,0.5)', textTransform: 'uppercase' }}>Eligible</div>
-                <div style={{ fontFamily: 'var(--font-mono)', fontSize: '16px', fontWeight: 700, color: 'white', marginTop: '2px' }}>
-                  {selectedDistrict.eligible.toLocaleString('en-IN')}
-                </div>
-              </div>
-              <div style={{ background: 'rgba(255,255,255,0.03)', padding: '10px', borderRadius: '4px' }}>
-                <div style={{ fontSize: '10px', color: 'rgba(255,255,255,0.5)', textTransform: 'uppercase' }}>Reached</div>
-                <div style={{ fontFamily: 'var(--font-mono)', fontSize: '16px', fontWeight: 700, color: 'var(--ledger-green)', marginTop: '2px' }}>
-                  {selectedDistrict.reached.toLocaleString('en-IN')}
-                </div>
-              </div>
-              <div style={{ background: 'rgba(255,255,255,0.03)', padding: '10px', borderRadius: '4px' }}>
-                <div style={{ fontSize: '10px', color: 'rgba(255,255,255,0.5)', textTransform: 'uppercase' }}>Unreached</div>
-                <div style={{ fontFamily: 'var(--font-mono)', fontSize: '16px', fontWeight: 700, color: 'var(--seal-vermillion)', marginTop: '2px' }}>
-                  {selectedDistrict.unreached.toLocaleString('en-IN')}
-                </div>
-              </div>
-            </div>
-
-            {/* Observed Delivery Blockers */}
-            <h4 style={{ color: 'white', fontSize: '14px', marginBottom: '10px' }}>Observed Delivery Blockers:</h4>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', marginBottom: '20px' }}>
-              <div>
-                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '12px', marginBottom: '4px' }}>
-                  <span>Documentation Deficits</span>
-                  <span style={{ fontFamily: 'var(--font-mono)' }}>{selectedDistrict.blockers.documentation}%</span>
-                </div>
-                <div style={{ background: 'rgba(255,255,255,0.06)', borderRadius: '3px', height: '6px' }}>
-                  <div style={{ background: 'var(--seal-vermillion)', width: `${selectedDistrict.blockers.documentation}%`, height: '100%', borderRadius: '3px' }}></div>
-                </div>
-              </div>
-
-              <div>
-                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '12px', marginBottom: '4px' }}>
-                  <span>Awareness Asymmetry</span>
-                  <span style={{ fontFamily: 'var(--font-mono)' }}>{selectedDistrict.blockers.awareness}%</span>
-                </div>
-                <div style={{ background: 'rgba(255,255,255,0.06)', borderRadius: '3px', height: '6px' }}>
-                  <div style={{ background: 'var(--brass-gold)', width: `${selectedDistrict.blockers.awareness}%`, height: '100%', borderRadius: '3px' }}></div>
-                </div>
-              </div>
-
-              <div>
-                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '12px', marginBottom: '4px' }}>
-                  <span>Application Abandonment</span>
-                  <span style={{ fontFamily: 'var(--font-mono)' }}>{selectedDistrict.blockers.abandonment}%</span>
-                </div>
-                <div style={{ background: 'rgba(255,255,255,0.06)', borderRadius: '3px', height: '6px' }}>
-                  <div style={{ background: 'var(--slate)', width: `${selectedDistrict.blockers.abandonment}%`, height: '100%', borderRadius: '3px' }}></div>
-                </div>
-              </div>
-            </div>
-
-            {/* Actionable Saarthi Policy Intervention */}
-            <div style={{ background: 'rgba(166, 135, 61, 0.1)', border: '1px solid rgba(166, 135, 61, 0.3)', padding: '14px', borderRadius: '4px' }}>
-              <div style={{ fontSize: '11px', fontFamily: 'var(--font-mono)', color: 'var(--brass-gold)', textTransform: 'uppercase', fontWeight: 700, marginBottom: '4px' }}>
-                ⚡ Priority Policy Intervention:
-              </div>
-              <p style={{ color: 'rgba(255,255,255,0.85)', fontSize: '13px', margin: 0, lineHeight: 1.5 }}>
-                {selectedDistrict.recommendation}
-              </p>
-            </div>
+            ))}
           </div>
-        )}
+          <h3 style={{ fontSize: '0.95rem', marginBottom: '4px' }}>Suggested action</h3>
+          <p>{selected.action}</p>
+        </section>
       </div>
     </div>
   );

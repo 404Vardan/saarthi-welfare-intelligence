@@ -11,6 +11,7 @@ export const STATUTORY_TEST_PERSONAS = {
     badge: 'Marginal Farmer',
     tagline: 'Land < 2 Acres · Surat, Gujarat · Target: PM-KISAN & PMFBY',
     profile: {
+      marital_status: 'married', has_lpg_connection: 'yes', has_electricity: 'yes', has_toilet: 'no', is_farmer_involved: 'yes', irrigation_type: 'partially_irrigated', eshram_registered: 'no', has_labour_card: 'no',
       id: 'demo-farmer-01',
       education: 'secondary',
       ration_card_type: 'phh',
@@ -55,6 +56,7 @@ export const STATUTORY_TEST_PERSONAS = {
     badge: 'SC College Student',
     tagline: 'Undergraduate · Jaipur, Rajasthan · Target: Post-Matric SC Scholarship',
     profile: {
+      marital_status: 'unmarried', has_lpg_connection: 'yes', has_electricity: 'yes', has_toilet: 'yes', has_labour_card: 'no',
       id: 'demo-student-02',
       education: 'higher_secondary',
       area_type: 'urban',
@@ -98,6 +100,7 @@ export const STATUTORY_TEST_PERSONAS = {
     badge: 'Woman Beneficiary / Mother',
     tagline: 'BPL Mother · Patna, Bihar · Target: PMMVY & PM Ujjwala',
     profile: {
+      marital_status: 'married', has_lpg_connection: 'no', has_electricity: 'yes', has_toilet: 'yes', has_labour_card: 'no',
       id: 'demo-woman-03',
       education: 'primary',
       area_type: 'semi_urban',
@@ -142,6 +145,7 @@ export const STATUTORY_TEST_PERSONAS = {
     badge: 'Traditional Artisan',
     tagline: 'Carpenter / Woodcraft · Bhopal, MP · Target: PM Vishwakarma',
     profile: {
+      marital_status: 'married', has_lpg_connection: 'yes', has_electricity: 'yes', has_toilet: 'yes', eshram_registered: 'no', has_labour_card: 'no',
       id: 'demo-artisan-04',
       education: 'primary',
       area_type: 'urban',
@@ -183,6 +187,7 @@ export const STATUTORY_TEST_PERSONAS = {
     badge: 'Senior Citizen (68 yrs)',
     tagline: 'BPL Senior · Kollam, Kerala · Target: IGNOAPS Pension',
     profile: {
+      marital_status: 'widowed', has_lpg_connection: 'yes', has_electricity: 'yes', has_toilet: 'yes', has_labour_card: 'no',
       id: 'demo-senior-05',
       education: 'none',
       area_type: 'rural',
