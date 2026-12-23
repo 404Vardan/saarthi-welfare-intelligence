@@ -276,3 +276,12 @@ test('demo personas can apply once and upload documents', async () => {
   assert.equal((await DocumentsAPI.fetchUserDocuments(id, seed)).length, seed.length + 1);
   await assert.rejects(DocumentsAPI.uploadDocument(id, { name: 'x.exe', type: 'application/x-msdownload', size: 10 }), /PDF/);
 });
+
+test('every landing page example has at least one scheme that fits', async () => {
+  const { EXAMPLES, toProfile } = await import('../src/landing/startingAnswers.js');
+  for (const { label, answers } of EXAMPLES) {
+    const fits = canonicalSeedSchemes.filter(s => Engine.evaluateScheme(toProfile(answers), [], s, []).status === 'eligible');
+    assert.ok(fits.length > 0, label);
+  }
+  assert.equal(toProfile({ ...EXAMPLES[0].answers, age: '' }).age, null, 'an empty age is unknown, not zero');
+});

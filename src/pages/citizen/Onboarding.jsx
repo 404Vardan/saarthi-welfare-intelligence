@@ -5,6 +5,7 @@ import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../../components/common/ToastNotification';
 import { INDIAN_STATES_AND_UTS } from '../../utils/welfarePassportUtils';
 import { formatINR, withDerivedFlags } from '../../utils/profileUtils';
+import { forgetAnswers, readAnswers } from '../../landing/startingAnswers';
 
 const YES_NO = [['yes', 'Yes'], ['no', 'No']];
 const STEPS = [
@@ -66,9 +67,14 @@ export default function CitizenOnboarding() {
   const { showToast } = useToast();
   const [step, setStep] = useState(0);
   const [edits, setEdits] = useState({});
+  const [starting] = useState(readAnswers); // given on the landing page; they only fill blanks
   const [errors, setErrors] = useState({});
   const [saving, setSaving] = useState(false);
-  const valueOf = name => edits[name] ?? toText(profile?.[name]);
+  const valueOf = name => {
+    if (name in edits) return edits[name];
+    const saved = toText(profile?.[name]);
+    return saved === '' ? starting[name] ?? '' : saved; // an income of 0 is an answer
+  };
 
   const goTo = n => { setStep(n); window.scrollTo({ top: 0 }); };
 
@@ -93,6 +99,7 @@ export default function CitizenOnboarding() {
     const result = await updateProfile(withDerivedFlags(updates), { immediate: true });
     setSaving(false);
     if (result?.success === false) return showToast(result.error || 'Your answers could not be saved.', 'error');
+    forgetAnswers();
     navigate('/citizen/recommendations');
   };
 
@@ -128,7 +135,7 @@ export default function CitizenOnboarding() {
                 {f.options
                   ? <select {...shared} className="form-select"><option value="">{f.required ? 'Choose' : 'Not sure'}</option>{f.options.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select>
                   : <input {...shared} type={f.type || 'text'} inputMode={f.name === 'pincode' ? 'numeric' : undefined} min={f.min} max={f.type ? f.max : undefined} maxLength={f.type ? undefined : f.max} className="form-input" />}
-                <div id={`${id}-note`} className="muted" style={{ marginTop: '4px', color: errors[f.name] ? 'var(--seal-vermillion)' : undefined }}>
+                <div id={`${id}-note`} className="muted" style={{ marginTop: '4px', color: errors[f.name] ? 'var(--error-red)' : undefined }}>
                   {errors[f.name] || (f.name === 'income_annual' && Number(valueOf(f.name)) > 0 ? `${formatINR(valueOf(f.name))} a year` : f.hint)}
                 </div>
               </div>

@@ -141,7 +141,7 @@ export default function CitizenLogin() {
     <div className="login-split login-light">
       {/* LEFT: Branding Panel */}
       <div className="login-brand" style={{
-        background: 'linear-gradient(160deg, #0B1F3A 0%, #1A3254 60%, #C1442D 100%)',
+        background: 'var(--marigold)',
         display: 'flex',
         flexDirection: 'column',
         justifyContent: 'center',
@@ -150,25 +150,12 @@ export default function CitizenLogin() {
         position: 'relative',
         overflow: 'hidden'
       }}>
-        {/* Subtle animated glow */}
-        <div style={{
-          position: 'absolute',
-          top: '-30%',
-          left: '-30%',
-          width: '160%',
-          height: '160%',
-          background: 'radial-gradient(circle at 30% 70%, rgba(193,68,45,0.12) 0%, transparent 50%), radial-gradient(circle at 70% 30%, rgba(166,135,61,0.08) 0%, transparent 50%)',
-          animation: 'brandPulse 12s ease-in-out infinite alternate',
-          pointerEvents: 'none'
-        }} />
-        <style>{`@keyframes brandPulse { 0% { transform: translate(0,0) scale(1); } 100% { transform: translate(-3%,3%) scale(1.03); } }`}</style>
-
-        <div style={{ position: 'relative', zIndex: 1, textAlign: 'center', color: 'white' }}>
-          <div style={{ fontFamily: 'var(--font-display)', fontSize: '2.75rem', fontWeight: 700, marginBottom: '0.75rem', letterSpacing: '1px' }}>
+        <div style={{ position: 'relative', color: 'var(--ink-navy)', maxWidth: '26rem' }}>
+          <div style={{ fontFamily: 'var(--font-display)', fontSize: '2.75rem', fontWeight: 700, marginBottom: '0.75rem' }}>
             Saarthi
           </div>
-          <div style={{ fontSize: '1.15rem', opacity: 0.85, marginBottom: '3rem', lineHeight: 1.4 }}>
-            Find the government schemes<br />you qualify for, and why
+          <div style={{ fontSize: '1.15rem', marginBottom: '2rem', lineHeight: 1.4 }}>
+            Find the government schemes you qualify for, and why
           </div>
           <ul style={{ listStyle: 'none', padding: 0, textAlign: 'left', display: 'flex', flexDirection: 'column', gap: '1rem' }}>
             {[
@@ -177,7 +164,7 @@ export default function CitizenLogin() {
               'Your documents matched to each scheme',
               'Answers in English, Hindi and Gujarati'
             ].map(text => (
-              <li key={text} style={{ display: 'flex', alignItems: 'center', gap: '12px', fontSize: '0.95rem' }}><CheckCircle2 size={18} color="#E2C275" /> {text}</li>
+              <li key={text} style={{ display: 'flex', alignItems: 'center', gap: '12px', fontSize: '1rem' }}><CheckCircle2 size={18} style={{ flexShrink: 0 }} /> {text}</li>
             ))}
           </ul>
         </div>
@@ -195,10 +182,10 @@ export default function CitizenLogin() {
           {/* Header */}
           <div style={{ marginBottom: '2rem' }}>
             <h1 style={{ fontFamily: 'var(--font-display)', fontSize: '1.75rem', color: 'var(--ink-navy)', margin: '0 0 0.25rem 0' }}>
-              Citizen Portal
+              Sign in to Saarthi
             </h1>
             <p style={{ color: 'var(--slate)', fontSize: '0.9rem', margin: 0 }}>
-              Sign in to discover schemes you qualify for
+              Or try a demo persona below, with no account
             </p>
           </div>
 
@@ -349,7 +336,7 @@ export default function CitizenLogin() {
               {/* Divider */}
               <div style={{ display: 'flex', alignItems: 'center', margin: '0 0 1.25rem 0' }}>
                 <div style={{ flex: 1, height: '1px', background: 'var(--border)' }}></div>
-                <span style={{ padding: '0 10px', fontSize: '0.72rem', color: 'var(--slate)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+                <span style={{ padding: '0 10px', fontSize: '0.72rem', color: 'var(--slate)' }}>
                   or with email
                 </span>
                 <div style={{ flex: 1, height: '1px', background: 'var(--border)' }}></div>
@@ -457,7 +444,7 @@ export default function CitizenLogin() {
             </>
           )}
 
-          {/* ⚡ 1-Click Evaluation Personas for Zero-Friction Academic / Beta Review */}
+          {/* Demo personas */}
           {STATUTORY_TEST_PERSONAS && (
             <div style={{
               marginTop: '1.5rem',
@@ -486,7 +473,7 @@ export default function CitizenLogin() {
                       justifyContent: 'space-between',
                       alignItems: 'center',
                       padding: '8px 10px',
-                      background: '#FFFDF9',
+                      background: '#FFFFFF',
                       border: '1px solid var(--border)',
                       borderRadius: '5px',
                       cursor: 'pointer',
@@ -494,11 +481,11 @@ export default function CitizenLogin() {
                       transition: 'all 150ms ease'
                     }}
                     onMouseOver={e => { e.currentTarget.style.borderColor = 'var(--brass-gold)'; e.currentTarget.style.background = '#FFFFFF'; }}
-                    onMouseOut={e => { e.currentTarget.style.borderColor = 'var(--border)'; e.currentTarget.style.background = '#FFFDF9'; }}
+                    onMouseOut={e => { e.currentTarget.style.borderColor = 'var(--border)'; e.currentTarget.style.background = '#FFFFFF'; }}
                   >
                     <div>
                       <div style={{ fontSize: '0.82rem', fontWeight: 600, color: 'var(--ink-navy)' }}>
-                        {p.name} <span style={{ fontSize: '0.72rem', color: 'var(--seal-vermillion)', fontWeight: 500 }}>· {p.badge}</span>
+                        {p.name} <span style={{ fontSize: '0.72rem', color: 'var(--accent)', fontWeight: 500 }}>· {p.badge}</span>
                       </div>
                       <div style={{ fontSize: '0.76rem', color: 'var(--slate)', marginTop: '2px' }}>
                         {p.tagline}

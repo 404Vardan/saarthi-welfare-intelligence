@@ -94,7 +94,7 @@ export default function OpsAnalytics() {
                 <div key={f.id} style={{ display: 'flex', gap: '12px', padding: '10px 14px', background: 'var(--paper)', border: '1px solid var(--border)', borderRadius: '4px' }}>
                   {f.sentiment === 'positive'
                     ? <ThumbsUp size={16} color="var(--ledger-green)" aria-label="Helpful" style={{ flexShrink: 0, marginTop: '3px' }} />
-                    : <ThumbsDown size={16} color="var(--seal-vermillion)" aria-label="Not helpful" style={{ flexShrink: 0, marginTop: '3px' }} />}
+                    : <ThumbsDown size={16} color="var(--accent)" aria-label="Not helpful" style={{ flexShrink: 0, marginTop: '3px' }} />}
                   <div>
                     <strong style={{ fontSize: '0.88rem' }}>{f.context_title || 'General'}</strong>
                     <p style={{ margin: 0, fontSize: '0.85rem' }}>{f.comment || f.reason || 'No comment'}</p>

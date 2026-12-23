@@ -157,8 +157,8 @@ export default function OpsAddScheme() {
         {step === 1 && (
           <div style={{ display: 'grid', gap: '16px' }}>
             <Field label="Rules (JSON)" id="scheme-rulesJson">
-              <textarea {...bind('rulesJson')} className="form-input" spellCheck={false} style={{ minHeight: '260px', fontFamily: 'var(--font-mono)', fontSize: '0.85rem' }} />
-              <p role="status" style={{ fontSize: '0.8rem', marginTop: '6px', color: problems[1] ? 'var(--seal-vermillion)' : 'var(--slate)' }}>{problems[1] || 'Rules are valid.'}</p>
+              <textarea {...bind('rulesJson')} className="form-input" spellCheck={false} style={{ minHeight: '260px', fontFamily: 'var(--font-code)', fontSize: '0.85rem' }} />
+              <p role="status" style={{ fontSize: '0.8rem', marginTop: '6px', color: problems[1] ? 'var(--error-red)' : 'var(--slate)' }}>{problems[1] || 'Rules are valid.'}</p>
             </Field>
             <Field label="Required documents, separated by commas" id="scheme-documents"><input {...bind('documents')} className="form-input" /></Field>
           </div>

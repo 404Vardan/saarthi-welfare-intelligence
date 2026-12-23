@@ -134,7 +134,7 @@ export default function CitizenDocuments() {
           return (
             <article key={doc.id} className="card" style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
               <div style={{ display: 'flex', gap: '10px' }}>
-                <FileText size={20} color="var(--seal-vermillion)" style={{ flexShrink: 0, marginTop: '3px' }} />
+                <FileText size={20} color="var(--accent)" style={{ flexShrink: 0, marginTop: '3px' }} />
                 <div style={{ minWidth: 0 }}>
                   <h2 style={{ fontSize: '1rem', overflowWrap: 'anywhere' }}>{doc.name}</h2>
                   {doc.docNumber && <div className="muted" style={{ fontFamily: 'var(--font-mono)', overflowWrap: 'anywhere' }}>{doc.docNumber}</div>}

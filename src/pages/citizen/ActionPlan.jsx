@@ -37,7 +37,7 @@ export default function CitizenActionPlan() {
 
       <div className="stack">
         <Stage
-          number={1} title="Get your documents ready" color="var(--seal-vermillion)"
+          number={1} title="Get your documents ready" color="var(--accent)"
           done={hasMatches ? 'Your vault has a document for every proof your schemes ask for.' : 'Nothing to prepare until a scheme matches your profile.'}
           rows={[
             ...expiringDocuments(documents).map(d => ({ key: d.id, title: `Renew ${d.name}`, text: `It ${expiryText(d)}.`, to: '/citizen/documents', link: 'Replace' })),

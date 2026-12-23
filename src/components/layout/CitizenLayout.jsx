@@ -56,9 +56,9 @@ export default function CitizenLayout() {
             {mobileNavOpen ? <X size={22} /> : <Menu size={22} />}
           </button>
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-            <div className="brand-seal-mark" style={{ width: '28px', height: '28px', fontSize: '12px' }}>S</div>
+            <div className="brand-seal-mark" lang="hi" aria-hidden="true">सा</div>
             <span style={{ fontFamily: 'var(--font-display)', fontWeight: 700, fontSize: '1.1rem', color: 'var(--ink-navy)' }}>
-              SAARTHI
+              Saarthi
             </span>
           </div>
         </div>
@@ -90,10 +90,10 @@ export default function CitizenLayout() {
         {/* Brand & Language Selector */}
         <div className="sidebar-brand">
           <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-            <div className="brand-seal-mark">S</div>
+            <div className="brand-seal-mark" lang="hi" aria-hidden="true">सा</div>
             <div>
-              <div className="brand-name">SAARTHI</div>
-              <div className="brand-tagline">Welfare Navigator</div>
+              <div className="brand-name">Saarthi</div>
+              <div className="brand-tagline">Welfare guide</div>
             </div>
           </div>
         </div>

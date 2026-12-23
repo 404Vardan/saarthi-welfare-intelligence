@@ -49,7 +49,7 @@ export default function OperationsLayout() {
         alignItems: 'center',
         justifyContent: 'space-between',
         padding: '10px 16px',
-        background: '#0B1F3A',
+        background: '#1C2260',
         color: 'white',
         borderBottom: '1px solid rgba(255,255,255,0.1)'
       }}>
@@ -63,8 +63,8 @@ export default function OperationsLayout() {
           >
             {mobileMenuOpen ? <X size={22} /> : <Menu size={22} />}
           </button>
-          <span style={{ fontFamily: 'var(--font-display)', fontWeight: 700, fontSize: '1rem', color: '#e8c547' }}>
-            Saarthi // Operations
+          <span style={{ fontFamily: 'var(--font-display)', fontWeight: 700, fontSize: '1rem', color: '#F7B52C' }}>
+            Saarthi operations
           </span>
         </div>
       </header>
@@ -81,7 +81,7 @@ export default function OperationsLayout() {
       <aside className={`ops-sidebar ${mobileMenuOpen ? 'open' : ''}`}>
         <div className="sidebar-logo">
           <Link to="/" style={{ textDecoration: 'none', color: 'inherit' }}>
-            <span style={{ fontFamily: 'var(--font-display)', fontSize: '1.5rem', fontWeight: 700, color: '#e8c547' }}>
+            <span style={{ fontFamily: 'var(--font-display)', fontSize: '1.5rem', fontWeight: 700, color: '#F7B52C' }}>
               Saarthi
             </span>
           </Link>
@@ -119,7 +119,7 @@ export default function OperationsLayout() {
           <button
             type="button"
             onClick={handleLogout}
-            style={{ background: 'none', border: 'none', padding: '6px 0 0', color: '#e8c547', cursor: 'pointer', fontSize: '0.8rem' }}
+            style={{ background: 'none', border: 'none', padding: '6px 0 0', color: '#F7B52C', cursor: 'pointer', fontSize: '0.8rem' }}
           >
             Sign out
           </button>

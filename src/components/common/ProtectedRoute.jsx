@@ -76,7 +76,6 @@ export default function ProtectedRoute({ children, allowedRoles = ['citizen'] })
           textAlign: 'center',
           boxShadow: '0 8px 24px rgba(0,0,0,0.06)'
         }}>
-          <div style={{ fontSize: '36px', marginBottom: '16px' }}>🔒</div>
           <h2 style={{ fontFamily: 'var(--font-display)', color: 'var(--ink-navy)', margin: '0 0 12px 0' }}>
             Authorization Unresolved
           </h2>

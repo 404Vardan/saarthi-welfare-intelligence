@@ -44,7 +44,7 @@ export default function OpsLogin() {
   return (
     <div className="ops-login-page">
       <div className="ops-login-card">
-        <div style={{ fontFamily: 'var(--font-display)', fontSize: '20px', fontWeight: 700, color: '#e8c547', marginBottom: '4px' }}>
+        <div style={{ fontFamily: 'var(--font-display)', fontSize: '20px', fontWeight: 700, color: '#F7B52C', marginBottom: '4px' }}>
           Saarthi
         </div>
         <h1>Scheme Operations</h1>
@@ -94,7 +94,7 @@ export default function OpsLogin() {
 
         {/* 1-Click Evaluator Access for Review III */}
         <div style={{ marginTop: '20px', paddingTop: '16px', borderTop: '1px solid rgba(255,255,255,0.08)' }}>
-          <div style={{ fontSize: '11px', fontFamily: 'var(--font-mono)', color: '#e8c547', textTransform: 'uppercase', letterSpacing: '1px', marginBottom: '8px', textAlign: 'center', fontWeight: 700 }}>
+          <div style={{ fontSize: '11px', fontFamily: 'var(--font-mono)', color: '#F7B52C', marginBottom: '8px', textAlign: 'center', fontWeight: 700 }}>
             Demo access
           </div>
           <button

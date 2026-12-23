@@ -67,7 +67,7 @@ export default function GovLogin() {
   return (
     <div style={{
       minHeight: '100vh',
-      background: 'linear-gradient(160deg, #050D1A 0%, #0B1F3A 50%, #0F2847 100%)',
+      background: 'var(--ink-dark)',
       display: 'flex',
       flexDirection: 'column',
       alignItems: 'center',
@@ -76,36 +76,13 @@ export default function GovLogin() {
       position: 'relative',
       overflow: 'hidden'
     }}>
-      {/* Subtle grid background */}
-      <div style={{
-        position: 'absolute',
-        inset: 0,
-        backgroundImage: 'linear-gradient(rgba(166,135,61,0.03) 1px, transparent 1px), linear-gradient(90deg, rgba(166,135,61,0.03) 1px, transparent 1px)',
-        backgroundSize: '40px 40px',
-        pointerEvents: 'none'
-      }} />
-
-      {/* Glowing accent orb */}
-      <div style={{
-        position: 'absolute',
-        width: '600px',
-        height: '600px',
-        borderRadius: '50%',
-        background: 'radial-gradient(circle, rgba(166,135,61,0.08) 0%, transparent 70%)',
-        top: '-200px',
-        right: '-200px',
-        pointerEvents: 'none',
-        animation: 'orbFloat 10s ease-in-out infinite alternate'
-      }} />
-      <style>{`@keyframes orbFloat { 0% { transform: translate(0,0); } 100% { transform: translate(-40px,40px); } }`}</style>
-
       {/* Login Card */}
       <div style={{
         position: 'relative',
         zIndex: 1,
         width: '100%',
         maxWidth: '440px',
-        background: 'rgba(26, 50, 84, 0.6)',
+        background: 'var(--ink-navy)',
         border: '1px solid rgba(166, 135, 61, 0.2)',
         borderRadius: '8px',
         padding: '3rem 2rem',
@@ -114,7 +91,7 @@ export default function GovLogin() {
       }}>
         {/* Header */}
         <div style={{ textAlign: 'center', marginBottom: '2rem' }}>
-          <h1 style={{ fontFamily: 'var(--font-display)', fontSize: '1.5rem', fontWeight: 700, color: 'white', margin: '0 0 0.25rem 0', letterSpacing: '0.5px' }}>
+          <h1 style={{ fontFamily: 'var(--font-display)', fontSize: '1.5rem', fontWeight: 700, color: 'white', margin: '0 0 0.25rem 0' }}>
             Government console
           </h1>
           <p style={{ fontSize: '0.85rem', color: 'rgba(255,255,255,0.75)', margin: 0 }}>
@@ -123,10 +100,9 @@ export default function GovLogin() {
         </div>
 
         {/* Divider */}
-        <div style={{ height: '1px', background: 'linear-gradient(90deg, transparent, rgba(166,135,61,0.3), transparent)', marginBottom: '1.5rem' }} />
 
         {errorMsg && (
-          <div role="alert" style={{ background: 'rgba(193,68,45,0.15)', color: '#FF6B6B', padding: '10px', borderRadius: '4px', fontSize: '0.85rem', marginBottom: '1rem', border: '1px solid rgba(193,68,45,0.3)' }}>
+          <div role="alert" style={{ background: 'rgba(46, 58, 168,0.15)', color: '#FF6B6B', padding: '10px', borderRadius: '4px', fontSize: '0.85rem', marginBottom: '1rem', border: '1px solid rgba(46, 58, 168,0.3)' }}>
             {errorMsg}
           </div>
         )}
@@ -156,11 +132,11 @@ export default function GovLogin() {
               />
             </div>
             <button type="submit" disabled={loading} style={{
-              width: '100%', padding: '14px', background: 'linear-gradient(135deg, var(--brass-gold), #8B7332)',
-              color: 'white', border: 'none', borderRadius: '6px', fontWeight: 600, cursor: 'pointer',
-              transition: 'all 200ms ease', letterSpacing: '0.5px'
+              width: '100%', padding: '14px', background: 'var(--marigold)',
+              color: 'var(--ink-navy)', border: 'none', borderRadius: '6px', fontWeight: 600, cursor: 'pointer',
+              transition: 'all 200ms ease'
             }}>
-              {loading ? 'Sending...' : 'Send reset link'}
+              {loading ? 'Sending…' : 'Send reset link'}
             </button>
             <div style={{ textAlign: 'center', marginTop: '1rem' }}>
               <button
@@ -175,7 +151,7 @@ export default function GovLogin() {
         ) : (
           <form onSubmit={handleLogin}>
             <div style={{ marginBottom: '1rem' }}>
-              <label htmlFor="gov-2" style={{ display: 'block', marginBottom: '6px', fontSize: '0.85rem', fontWeight: 500, color: 'rgba(255,255,255,0.7)', letterSpacing: '0.3px' }}>
+              <label htmlFor="gov-2" style={{ display: 'block', marginBottom: '6px', fontSize: '0.85rem', fontWeight: 500, color: 'rgba(255,255,255,0.7)' }}>
                 Email
               </label>
               <input
@@ -195,7 +171,7 @@ export default function GovLogin() {
             </div>
 
             <div style={{ marginBottom: '1rem' }}>
-              <label htmlFor="gov-3" style={{ display: 'block', marginBottom: '6px', fontSize: '0.85rem', fontWeight: 500, color: 'rgba(255,255,255,0.7)', letterSpacing: '0.3px' }}>
+              <label htmlFor="gov-3" style={{ display: 'block', marginBottom: '6px', fontSize: '0.85rem', fontWeight: 500, color: 'rgba(255,255,255,0.7)' }}>
                 Password
               </label>
               <input
@@ -226,11 +202,10 @@ export default function GovLogin() {
 
             <button type="submit" disabled={loading} style={{
               width: '100%', padding: '14px',
-              background: 'linear-gradient(135deg, var(--brass-gold), #8B7332)',
-              color: 'white', border: 'none', borderRadius: '6px',
+              background: 'var(--marigold)',
+              color: 'var(--ink-navy)', border: 'none', borderRadius: '6px',
               fontFamily: 'var(--font-body)', fontSize: '1rem', fontWeight: 600,
-              cursor: loading ? 'not-allowed' : 'pointer',
-              letterSpacing: '0.5px', transition: 'all 200ms ease'
+              cursor: loading ? 'not-allowed' : 'pointer', transition: 'all 200ms ease'
             }}>
               {loading ? 'Signing in…' : 'Sign in'}
             </button>

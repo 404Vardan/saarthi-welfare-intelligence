@@ -3,7 +3,7 @@ import { AlertTriangle, CheckCircle, XCircle } from 'lucide-react';
 
 const ICONS = {
   passed: [CheckCircle, 'var(--ledger-green)', 'Met'],
-  failed: [XCircle, 'var(--seal-vermillion)', 'Not met'],
+  failed: [XCircle, 'var(--error-red)', 'Not met'],
   insufficient_data: [AlertTriangle, 'var(--slate)', 'Unknown']
 };
 

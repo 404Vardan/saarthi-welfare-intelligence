@@ -21,7 +21,7 @@ export default function LanguageSelector({ theme = 'light', style = {} }) {
     background: '#FFFFFF',
     border: '1px solid var(--border, #CBD5E1)',
     borderRadius: '6px',
-    color: 'var(--ink-navy, #0B1F3A)',
+    color: 'var(--ink-navy, #1C2260)',
     fontSize: '0.78rem',
     fontWeight: 600,
     padding: '4px 8px',
@@ -31,16 +31,16 @@ export default function LanguageSelector({ theme = 'light', style = {} }) {
   };
 
   const optionStyle = isDark ? {
-    background: '#1B2A4A',
+    background: '#1C2260',
     color: '#FFFFFF'
   } : {
     background: '#FFFFFF',
-    color: '#0B1F3A'
+    color: '#1C2260'
   };
 
   return (
     <div style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', ...style }}>
-      <Globe size={14} color={isDark ? 'var(--brass-gold, #D4AF37)' : 'var(--seal-vermillion, #C84B31)'} />
+      <Globe size={14} color={isDark ? 'var(--brass-gold, #D4AF37)' : 'var(--accent, #C84B31)'} />
       <select
         value={currentLang}
         onChange={(e) => setLanguage(e.target.value)}

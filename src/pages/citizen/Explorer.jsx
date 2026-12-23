@@ -172,7 +172,7 @@ export default function CitizenExplorer() {
             <article key={scheme.id} className="card" style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '8px' }}>
                 <span className={`badge ${status.badge}`}>{status.label}</span>
-                <button type="button" onClick={() => save(scheme.id)} aria-pressed={saved} aria-label={saved ? `Remove ${scheme.official_name} from saved` : `Save ${scheme.official_name}`} style={{ background: 'none', border: 'none', padding: '4px', cursor: 'pointer', color: 'var(--seal-vermillion)' }}>
+                <button type="button" onClick={() => save(scheme.id)} aria-pressed={saved} aria-label={saved ? `Remove ${scheme.official_name} from saved` : `Save ${scheme.official_name}`} style={{ background: 'none', border: 'none', padding: '4px', cursor: 'pointer', color: 'var(--accent)' }}>
                   <Bookmark size={18} fill={saved ? 'currentColor' : 'none'} />
                 </button>
               </div>

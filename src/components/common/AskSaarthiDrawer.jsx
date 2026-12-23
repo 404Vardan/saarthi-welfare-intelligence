@@ -32,7 +32,7 @@ export default function AskSaarthiDrawer() {
   return (
     <>
       <button type="button" className="ask-fab" onClick={() => setIsOpen(open => !open)} aria-expanded={isOpen}>
-        <Sparkles size={18} color="#C4A252" />
+        <Sparkles size={18} color="#F7B52C" />
         <span>Ask Saarthi</span>
       </button>
 

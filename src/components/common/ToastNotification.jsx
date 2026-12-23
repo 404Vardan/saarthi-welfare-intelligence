@@ -22,9 +22,9 @@ const TOAST_ICONS = {
 
 const TOAST_COLORS = {
   success: { bg: '#EDF7EF', border: 'rgba(34, 139, 34, 0.3)', text: '#1B6B2A', icon: '#228B22' },
-  error: { bg: '#FCEFEB', border: 'rgba(193, 68, 45, 0.3)', text: '#9E3320', icon: '#C1442D' },
-  warning: { bg: '#FCF5E3', border: 'rgba(196, 152, 59, 0.3)', text: '#735214', icon: '#C4983B' },
-  info: { bg: '#FFFDF8', border: 'rgba(11, 31, 58, 0.15)', text: '#0B1F3A', icon: '#6B7A8D' }
+  error: { bg: '#FCEFEB', border: 'rgba(46, 58, 168, 0.3)', text: '#9E3320', icon: '#2E3AA8' },
+  warning: { bg: '#FCF5E3', border: 'rgba(196, 152, 59, 0.3)', text: '#735214', icon: '#F7B52C' },
+  info: { bg: '#FFFFFF', border: 'rgba(28, 34, 96, 0.15)', text: '#1C2260', icon: '#6B7A8D' }
 };
 
 function Toast({ id, message, type = 'info', onDismiss }) {

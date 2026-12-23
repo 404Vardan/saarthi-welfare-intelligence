@@ -4,7 +4,7 @@
 
 /* ACTION PLAN */
 .action-plan {
-  background: #FFFDF8;
+  background: #FFFFFF;
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
   padding: var(--space-6);
@@ -78,12 +78,12 @@
   border-radius: var(--radius-md);
   padding: 36px 20px;
   text-align: center;
-  background: #FFFDF8;
+  background: #FFFFFF;
   cursor: pointer;
   transition: all 180ms ease;
 }
 .upload-zone:hover {
-  border-color: var(--seal-vermillion);
+  border-color: var(--accent);
   background: var(--paper-hover);
 }
 
@@ -95,7 +95,7 @@
 }
 
 .document-card {
-  background: #FFFDF8;
+  background: #FFFFFF;
   padding: 14px 16px;
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
@@ -115,7 +115,7 @@
   display: flex;
   flex-direction: column;
   height: calc(100vh - 180px);
-  background: #FFFDF8;
+  background: #FFFFFF;
   border: 1px solid var(--border);
   border-radius: var(--radius-md);
   overflow: hidden;
@@ -187,7 +187,7 @@
 .sidebar-backdrop {
   position: fixed;
   inset: 0;
-  background: rgba(11, 31, 58, 0.55);
+  background: rgba(28, 34, 96, 0.55);
   backdrop-filter: blur(2px);
   z-index: 99;
   animation: fadeIn 200ms ease;
@@ -214,10 +214,10 @@
     position: sticky;
     top: 0;
     z-index: 90;
-    background: #FFFDF9;
+    background: #FFFFFF;
     border-bottom: 1px solid var(--border);
     padding: 10px 16px;
-    box-shadow: 0 1px 6px rgba(11, 31, 58, 0.05);
+    box-shadow: 0 1px 6px rgba(28, 34, 96, 0.05);
   }
 
   .mobile-hamburger-btn {
@@ -250,7 +250,7 @@
 
   .sidebar.open {
     left: 0;
-    box-shadow: 6px 0 24px rgba(11, 31, 58, 0.25);
+    box-shadow: 6px 0 24px rgba(28, 34, 96, 0.25);
   }
 
   .main-content {
@@ -268,13 +268,13 @@
     left: 0;
     right: 0;
     height: 62px;
-    background: #FFFDF9;
+    background: #FFFFFF;
     border-top: 1px solid var(--border);
     z-index: 95;
     justify-content: space-around;
     align-items: center;
     padding: 4px 6px;
-    box-shadow: 0 -3px 12px rgba(11, 31, 58, 0.06);
+    box-shadow: 0 -3px 12px rgba(28, 34, 96, 0.06);
   }
 
   .bottom-nav-item {
@@ -301,7 +301,7 @@
   }
 
   .bottom-nav-item.active {
-    color: var(--seal-vermillion);
+    color: var(--accent);
     font-weight: 700;
   }
 

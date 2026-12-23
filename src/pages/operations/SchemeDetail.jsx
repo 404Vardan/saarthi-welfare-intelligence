@@ -138,7 +138,7 @@ export default function OpsSchemeDetail() {
               <div><strong>Authority:</strong> {scheme.ministry}</div>
               <div><strong>Rule coverage:</strong> {formatLabel((scheme.rule_completeness || 'VERIFIED').toLowerCase())}</div>
               {scheme.change_note && <div><strong>Last change:</strong> {scheme.change_note}</div>}
-              <div style={{ overflowWrap: 'anywhere' }}><strong>Official portal:</strong> {scheme.official_url ? <a href={scheme.official_url} target="_blank" rel="noreferrer" style={{ color: 'var(--seal-vermillion)' }}>{scheme.official_url}</a> : 'Not recorded'}</div>
+              <div style={{ overflowWrap: 'anywhere' }}><strong>Official portal:</strong> {scheme.official_url ? <a href={scheme.official_url} target="_blank" rel="noreferrer" style={{ color: 'var(--accent)' }}>{scheme.official_url}</a> : 'Not recorded'}</div>
             </div>
           </div>
         </div>
@@ -175,8 +175,8 @@ export default function OpsSchemeDetail() {
             </div>
             <div className="form-group">
               <label className="form-label" htmlFor="rules-json">Rules (JSON)</label>
-              <textarea id="rules-json" className="form-input" spellCheck={false} style={{ minHeight: '320px', fontFamily: 'var(--font-mono)', fontSize: '0.85rem' }} value={rulesJson} onChange={e => setRulesJson(e.target.value)} />
-              <p role="status" style={{ fontSize: '0.8rem', marginTop: '6px', color: parsed.error ? 'var(--seal-vermillion)' : 'var(--slate)' }}>
+              <textarea id="rules-json" className="form-input" spellCheck={false} style={{ minHeight: '320px', fontFamily: 'var(--font-code)', fontSize: '0.85rem' }} value={rulesJson} onChange={e => setRulesJson(e.target.value)} />
+              <p role="status" style={{ fontSize: '0.8rem', marginTop: '6px', color: parsed.error ? 'var(--error-red)' : 'var(--slate)' }}>
                 {parsed.error || (unchanged ? 'Same as the rules in force. Edit them to publish a revision.' : 'Rules are valid.')}
               </p>
             </div>

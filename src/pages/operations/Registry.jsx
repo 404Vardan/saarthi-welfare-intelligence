@@ -110,15 +110,15 @@ export default function OpsRegistry() {
 
       {/* Registry Table */}
       {filtered.length > 0 && (
-      <div className="card" style={{ padding: 0, overflowX: 'auto', boxShadow: '0 4px 16px rgba(11, 31, 58, 0.05)' }}>
+      <div className="card" style={{ padding: 0, overflowX: 'auto', boxShadow: '0 4px 16px rgba(28, 34, 96, 0.05)' }}>
         <table className="table" style={{ width: '100%', minWidth: '850px', borderCollapse: 'collapse' }}>
           <thead>
-            <tr style={{ background: '#FFFDF9', borderBottom: '2px solid var(--border)' }}>
-              <th style={{ padding: '14px 16px', textAlign: 'left', fontSize: '11px', textTransform: 'uppercase', color: 'var(--slate)' }}>Code & Version</th>
-              <th style={{ padding: '14px 16px', textAlign: 'left', fontSize: '11px', textTransform: 'uppercase', color: 'var(--slate)' }}>Official Programme Name</th>
-              <th style={{ padding: '14px 16px', textAlign: 'left', fontSize: '11px', textTransform: 'uppercase', color: 'var(--slate)' }}>Nodal Ministry / State</th>
-              <th style={{ padding: '14px 16px', textAlign: 'left', fontSize: '11px', textTransform: 'uppercase', color: 'var(--slate)' }}>Entitlement Benefit</th>
-              <th style={{ padding: '14px 16px', textAlign: 'left', fontSize: '11px', textTransform: 'uppercase', color: 'var(--slate)' }}>Actions</th>
+            <tr style={{ background: '#FFFFFF', borderBottom: '2px solid var(--border)' }}>
+              <th style={{ padding: '14px 16px', textAlign: 'left', fontSize: '11px', color: 'var(--slate)' }}>Code & Version</th>
+              <th style={{ padding: '14px 16px', textAlign: 'left', fontSize: '11px', color: 'var(--slate)' }}>Official Programme Name</th>
+              <th style={{ padding: '14px 16px', textAlign: 'left', fontSize: '11px', color: 'var(--slate)' }}>Nodal Ministry / State</th>
+              <th style={{ padding: '14px 16px', textAlign: 'left', fontSize: '11px', color: 'var(--slate)' }}>Entitlement Benefit</th>
+              <th style={{ padding: '14px 16px', textAlign: 'left', fontSize: '11px', color: 'var(--slate)' }}>Actions</th>
             </tr>
           </thead>
           <tbody>

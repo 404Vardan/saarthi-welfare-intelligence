@@ -23,7 +23,7 @@ export default function CitizenDashboard() {
   const stats = [
     { value: eligible.length, label: 'Schemes you meet the rules for', to: '/citizen/recommendations', link: 'See matches', color: 'var(--ledger-green)' },
     { value: `${DocumentsAPI.calculateReadinessScore(documents)}%`, label: 'Document readiness', to: '/citizen/documents', link: 'Open vault', color: 'var(--brass-gold)' },
-    { value: open.length, label: 'Applications in progress', to: '/citizen/applications', link: 'Track', color: 'var(--seal-vermillion)' },
+    { value: open.length, label: 'Applications in progress', to: '/citizen/applications', link: 'Track', color: 'var(--accent)' },
     { value: formatINR(cash.annual), label: 'Possible cash support a year', note: cash.oneTime > 0 && `Plus ${formatINR(cash.oneTime)} in one-time payments`, to: '/citizen/benefits', link: 'See breakdown', color: 'var(--ink-navy)' }
   ];
 
@@ -72,7 +72,7 @@ export default function CitizenDashboard() {
             {steps.map(s => (
               <div key={s.title} className="list-row">
                 <div style={{ display: 'flex', gap: '10px' }}>
-                  <s.icon size={18} color="var(--seal-vermillion)" style={{ flexShrink: 0, marginTop: '2px' }} />
+                  <s.icon size={18} color="var(--accent)" style={{ flexShrink: 0, marginTop: '2px' }} />
                   <div><strong style={{ fontSize: '0.92rem' }}>{s.title}</strong><div className="muted">{s.text}</div></div>
                 </div>
                 <Link to={s.to} className="btn btn-secondary btn-sm">{s.link}</Link>

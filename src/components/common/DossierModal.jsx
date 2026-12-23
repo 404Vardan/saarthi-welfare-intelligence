@@ -50,14 +50,14 @@ export default function DossierModal({ scheme, evaluation, profile, onClose }) {
           color: '#111827',
           borderRadius: '10px',
           boxShadow: '0 20px 40px rgba(0,0,0,0.3)',
-          border: '2px solid #C5A059'
+          border: '2px solid #F7B52C'
         }}
       >
         {/* Top Control Bar (Hidden on Print) */}
         <div className="no-print" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.25rem', borderBottom: '1px solid #E5E7EB', paddingBottom: '0.75rem' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-            <Award size={18} color="#C5A059" />
-            <span style={{ fontSize: '0.85rem', fontWeight: 800, color: '#1B2A4A', letterSpacing: '0.04em' }}>
+            <Award size={18} color="#F7B52C" />
+            <span style={{ fontSize: '0.85rem', fontWeight: 800, color: '#1C2260' }}>
               ELIGIBILITY SELF-ASSESSMENT
             </span>
           </div>
@@ -80,28 +80,28 @@ export default function DossierModal({ scheme, evaluation, profile, onClose }) {
         </div>
 
         {/* Certificate Header */}
-        <div style={{ textAlign: 'center', borderBottom: '2px double #1B2A4A', paddingBottom: '1.25rem', marginBottom: '1.25rem' }}>
+        <div style={{ textAlign: 'center', borderBottom: '2px double #1C2260', paddingBottom: '1.25rem', marginBottom: '1.25rem' }}>
           <div style={{ display: 'flex', justifyContent: 'center', marginBottom: '8px' }}>
             <div style={{
               width: '44px',
               height: '44px',
               borderRadius: '50%',
-              background: '#1B2A4A',
-              color: '#C5A059',
+              background: '#1C2260',
+              color: '#F7B52C',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
               fontWeight: 900,
               fontSize: '1.25rem',
-              border: '2px solid #C5A059'
+              border: '2px solid #F7B52C'
             }}>
               S
             </div>
           </div>
-          <div style={{ fontSize: '0.75rem', fontWeight: 700, color: '#64748B', letterSpacing: '0.08em', textTransform: 'uppercase' }}>
-            SAARTHI WELFARE INTELLIGENCE PLATFORM
+          <div style={{ fontSize: '0.75rem', fontWeight: 700, color: '#64748B' }}>
+            Saarthi
           </div>
-          <h2 style={{ fontSize: '1.45rem', fontWeight: 800, color: '#1B2A4A', margin: '4px 0', fontFamily: 'var(--font-display, serif)' }}>
+          <h2 style={{ fontSize: '1.45rem', fontWeight: 800, color: '#1C2260', margin: '4px 0', fontFamily: 'var(--font-display, serif)' }}>
             CITIZEN ELIGIBILITY SELF-ASSESSMENT REPORT
           </h2>
           <div style={{ fontSize: '0.8rem', color: '#4B5563' }}>
@@ -112,20 +112,20 @@ export default function DossierModal({ scheme, evaluation, profile, onClose }) {
         {/* Decision & Verification Meta */}
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: '12px', background: '#F8FAF9', padding: '12px 14px', borderRadius: '6px', border: '1px solid #E2E8F0', marginBottom: '1.25rem', fontSize: '0.82rem' }}>
           <div>
-            <div style={{ fontSize: '10px', color: '#64748B', textTransform: 'uppercase', fontWeight: 700 }}>Decision Reference ID</div>
-            <div style={{ fontFamily: 'monospace', fontWeight: 800, color: '#1B2A4A', marginTop: '2px', wordBreak: 'break-all' }}>
+            <div style={{ fontSize: '10px', color: '#64748B', fontWeight: 700 }}>Decision Reference ID</div>
+            <div style={{ fontFamily: 'monospace', fontWeight: 800, color: '#1C2260', marginTop: '2px', wordBreak: 'break-all' }}>
               {decisionId}
             </div>
           </div>
           <div>
-            <div style={{ fontSize: '10px', color: '#64748B', textTransform: 'uppercase', fontWeight: 700 }}>Evaluation Status</div>
+            <div style={{ fontSize: '10px', color: '#64748B', fontWeight: 700 }}>Evaluation Status</div>
             <div style={{ fontWeight: 800, color: statusColor, marginTop: '2px' }}>
               {statusLabel}
             </div>
           </div>
           <div>
-            <div style={{ fontSize: '10px', color: '#64748B', textTransform: 'uppercase', fontWeight: 700 }}>Date</div>
-            <div style={{ fontWeight: 700, color: '#1B2A4A', marginTop: '2px' }}>
+            <div style={{ fontSize: '10px', color: '#64748B', fontWeight: 700 }}>Date</div>
+            <div style={{ fontWeight: 700, color: '#1C2260', marginTop: '2px' }}>
               {issueDate}
             </div>
           </div>
@@ -133,8 +133,8 @@ export default function DossierModal({ scheme, evaluation, profile, onClose }) {
 
         {/* Scheme & Ministry Information */}
         <div style={{ marginBottom: '1.25rem' }}>
-          <div style={{ fontSize: '11px', color: '#64748B', textTransform: 'uppercase', fontWeight: 700 }}>Target Scheme</div>
-          <h3 style={{ fontSize: '1.15rem', color: '#1B2A4A', margin: '2px 0 4px 0', fontWeight: 700 }}>
+          <div style={{ fontSize: '11px', color: '#64748B', fontWeight: 700 }}>Target Scheme</div>
+          <h3 style={{ fontSize: '1.15rem', color: '#1C2260', margin: '2px 0 4px 0', fontWeight: 700 }}>
             {scheme.official_name || scheme.name} ({scheme.scheme_code})
           </h3>
           <div style={{ fontSize: '0.8rem', color: '#4B5563' }}>
@@ -144,7 +144,7 @@ export default function DossierModal({ scheme, evaluation, profile, onClose }) {
 
         {/* Beneficiary Profile Snapshot */}
         <div style={{ marginBottom: '1.25rem', border: '1px solid #E2E8F0', borderRadius: '6px', padding: '12px' }}>
-          <div style={{ fontSize: '11px', fontWeight: 700, color: '#1B2A4A', textTransform: 'uppercase', marginBottom: '8px' }}>
+          <div style={{ fontSize: '11px', fontWeight: 700, color: '#1C2260', marginBottom: '8px' }}>
             Profile used for this check
           </div>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: '8px', fontSize: '0.8rem' }}>
@@ -177,7 +177,7 @@ export default function DossierModal({ scheme, evaluation, profile, onClose }) {
 
         {/* Deterministic Rule Breakdown Matrix */}
         <div style={{ marginBottom: '1.25rem' }}>
-          <div style={{ fontSize: '11px', fontWeight: 700, color: '#1B2A4A', textTransform: 'uppercase', marginBottom: '6px' }}>
+          <div style={{ fontSize: '11px', fontWeight: 700, color: '#1C2260', marginBottom: '6px' }}>
             Rules checked
           </div>
           {(evaluation.ruleBreakdown || []).length === 0 && <p style={{ fontSize: '0.8rem' }}>This scheme has no rules Saarthi can check. Confirm eligibility on its official page.</p>}
@@ -194,7 +194,7 @@ export default function DossierModal({ scheme, evaluation, profile, onClose }) {
               {(evaluation.ruleBreakdown || []).map((r, i) => (
                 <tr key={i} style={{ borderBottom: '1px solid #E2E8F0' }}>
                   <td style={{ padding: '6px 10px', fontWeight: 600 }}>{r.rule}</td>
-                  <td style={{ padding: '6px 10px', color: '#1B2A4A' }}>{r.citizenValue}</td>
+                  <td style={{ padding: '6px 10px', color: '#1C2260' }}>{r.citizenValue}</td>
                   <td style={{ padding: '6px 10px', color: '#64748B' }}>{r.requiredValue}</td>
                   <td style={{ padding: '6px 10px', textAlign: 'center', fontWeight: 700, color: r.status === 'passed' ? '#1B4D3E' : r.status === 'insufficient_data' ? '#7D611C' : '#A3301C' }}>
                     {r.status === 'passed' ? 'Met' : r.status === 'insufficient_data' ? 'Unknown' : 'Not met'}
@@ -207,7 +207,7 @@ export default function DossierModal({ scheme, evaluation, profile, onClose }) {
 
         {/* Document Readiness Checklist */}
         <div style={{ marginBottom: '1.5rem' }}>
-          <div style={{ fontSize: '11px', fontWeight: 700, color: '#1B2A4A', textTransform: 'uppercase', marginBottom: '6px' }}>
+          <div style={{ fontSize: '11px', fontWeight: 700, color: '#1C2260', marginBottom: '6px' }}>
             Required documents
           </div>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: '6px', fontSize: '0.78rem' }}>
@@ -228,15 +228,15 @@ export default function DossierModal({ scheme, evaluation, profile, onClose }) {
         {/* Disclaimer & Footer */}
         <div style={{ background: '#FFFBEB', border: '1px solid #FDE68A', borderRadius: '6px', padding: '10px 14px', marginTop: '1rem', marginBottom: '1rem' }}>
           <div style={{ fontSize: '0.72rem', fontWeight: 700, color: '#92400E', marginBottom: '2px' }}>
-            ⚠️ IMPORTANT DISCLAIMER
+            Please note
           </div>
           <div style={{ fontSize: '0.68rem', color: '#78350F', lineHeight: 1.4 }}>
             This document is an informational self-assessment generated by the Saarthi Welfare Intelligence Platform. It does NOT constitute government approval, official sanction, or eligibility certification. Final eligibility is determined solely by the relevant government authority upon formal application. Saarthi is an assistive technology tool — not a government body.
           </div>
         </div>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderTop: '2px solid #1B2A4A', paddingTop: '12px' }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderTop: '2px solid #1C2260', paddingTop: '12px' }}>
           <div>
-            <div style={{ fontSize: '0.75rem', fontWeight: 700, color: '#1B2A4A' }}>
+            <div style={{ fontSize: '0.75rem', fontWeight: 700, color: '#1C2260' }}>
               REFERENCE INFORMATION
             </div>
             <div style={{ fontSize: '0.7rem', color: '#64748B', maxWidth: '520px', lineHeight: 1.35, marginTop: '2px' }}>

@@ -95,7 +95,7 @@ export default function CommandPalette({ isOpen, onClose }) {
                 onMouseMove={() => i !== active && setActive(i)}
                 style={{ display: 'flex', alignItems: 'center', gap: '12px', padding: '10px 12px', borderRadius: '4px', cursor: 'pointer', background: i === active ? 'var(--paper-dark)' : 'transparent' }}
               >
-                <Icon size={16} color="var(--seal-vermillion)" style={{ flexShrink: 0 }} />
+                <Icon size={16} color="var(--accent)" style={{ flexShrink: 0 }} />
                 <span style={{ flex: 1, fontSize: '0.9rem', fontWeight: 500 }}>{item.label}</span>
                 {item.hint && <span style={{ fontSize: '11px', fontFamily: 'var(--font-mono)', color: 'var(--slate)' }}>{item.hint}</span>}
               </div>

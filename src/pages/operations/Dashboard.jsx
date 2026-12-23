@@ -70,14 +70,14 @@ export default function OpsDashboard() {
         <section className="ops-card">
           <div className="ops-row" style={{ marginBottom: '1rem' }}>
             <h3 style={{ margin: 0, padding: 0, border: 0 }}>Recent actions</h3>
-            <Link to="/operations/audit-logs" style={{ color: '#e8c547', fontSize: '0.8rem' }}>Audit log →</Link>
+            <Link to="/operations/audit-logs" style={{ color: '#F7B52C', fontSize: '0.8rem' }}>Audit log →</Link>
           </div>
           {data.events?.length === 0 && <EmptyState title="No actions yet">Publishing, reviews and role changes appear here.</EmptyState>}
           <div style={{ display: 'grid', gap: '10px' }}>
             {(data.events || []).map(e => (
               <div key={e.id} className="ops-field">
                 <div className="ops-row">
-                  <strong style={{ color: '#e8c547', fontSize: '0.82rem' }}>{e.action.replace(/_/g, ' ')}</strong>
+                  <strong style={{ color: '#F7B52C', fontSize: '0.82rem' }}>{e.action.replace(/_/g, ' ')}</strong>
                   <span className="ops-page-subtitle" style={{ fontSize: '11px' }}>{new Date(e.createdAt).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' })}</span>
                 </div>
                 <div className="ops-field-value" style={{ fontSize: '0.8rem', overflowWrap: 'anywhere' }}>{formatAuditDetails(e.details) || e.entityId}</div>
@@ -91,7 +91,7 @@ export default function OpsDashboard() {
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))', gap: '10px' }}>
             {HUBS.map(({ to, label, hint, icon: Icon }) => (
               <Link key={to} to={to} className="ops-hub">
-                <Icon size={16} color="#e8c547" />
+                <Icon size={16} color="#F7B52C" />
                 <span><strong>{label}</strong><small>{hint}</small></span>
               </Link>
             ))}

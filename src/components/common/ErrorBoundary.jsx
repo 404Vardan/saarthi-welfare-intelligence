@@ -37,7 +37,7 @@ export default class ErrorBoundary extends React.Component {
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'center',
-          background: '#FFFDF9',
+          background: '#FFFFFF',
           padding: '2rem',
           fontFamily: "'Inter', -apple-system, sans-serif"
         }}>
@@ -48,25 +48,25 @@ export default class ErrorBoundary extends React.Component {
             padding: '2.5rem',
             background: 'white',
             borderRadius: '12px',
-            boxShadow: '0 4px 24px rgba(11, 31, 58, 0.08)',
-            border: '1px solid #E8DCC8'
+            boxShadow: '0 4px 24px rgba(28, 34, 96, 0.08)',
+            border: '1px solid #D5D8E8'
           }}>
             <div style={{
               width: '48px',
               height: '48px',
               borderRadius: '50%',
-              background: 'rgba(193, 68, 45, 0.1)',
+              background: 'rgba(46, 58, 168, 0.1)',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
               margin: '0 auto 1.25rem auto'
             }}>
-              <AlertTriangle size={24} color="#C1442D" />
+              <AlertTriangle size={24} color="#2E3AA8" />
             </div>
 
             <h2 style={{
               fontFamily: "'Source Serif 4', serif",
-              color: '#0B1F3A',
+              color: '#1C2260',
               margin: '0 0 0.5rem 0',
               fontSize: '1.5rem'
             }}>
@@ -79,15 +79,15 @@ export default class ErrorBoundary extends React.Component {
 
             {this.state.error && (
               <div style={{
-                background: 'rgba(193, 68, 45, 0.06)',
-                border: '1px solid rgba(193, 68, 45, 0.15)',
+                background: 'rgba(46, 58, 168, 0.06)',
+                border: '1px solid rgba(46, 58, 168, 0.15)',
                 borderRadius: '6px',
                 padding: '0.75rem',
                 marginBottom: '1.5rem',
                 textAlign: 'left',
                 fontSize: '0.8rem',
                 fontFamily: "'IBM Plex Mono', monospace",
-                color: '#C1442D',
+                color: '#2E3AA8',
                 wordBreak: 'break-word'
               }}>
                 {this.state.error.toString()}
@@ -102,7 +102,7 @@ export default class ErrorBoundary extends React.Component {
                   alignItems: 'center',
                   gap: '6px',
                   padding: '10px 20px',
-                  background: '#C4983B',
+                  background: '#F7B52C',
                   color: 'white',
                   border: 'none',
                   borderRadius: '6px',
@@ -121,8 +121,8 @@ export default class ErrorBoundary extends React.Component {
                   gap: '6px',
                   padding: '10px 20px',
                   background: 'white',
-                  color: '#0B1F3A',
-                  border: '1px solid #E8DCC8',
+                  color: '#1C2260',
+                  border: '1px solid #D5D8E8',
                   borderRadius: '6px',
                   fontWeight: 600,
                   fontSize: '0.85rem',

@@ -37,7 +37,7 @@ export default function GovernmentLayout() {
         alignItems: 'center',
         justifyContent: 'space-between',
         padding: '10px 16px',
-        background: '#0B1F3A',
+        background: '#1C2260',
         color: 'white',
         borderBottom: '1px solid rgba(255,255,255,0.1)'
       }}>
@@ -51,8 +51,8 @@ export default function GovernmentLayout() {
           >
             {mobileMenuOpen ? <X size={22} /> : <Menu size={22} />}
           </button>
-          <span style={{ fontFamily: 'var(--font-display)', fontWeight: 700, fontSize: '1rem', color: '#E8C547' }}>
-            SAARTHI // GOV
+          <span style={{ fontFamily: 'var(--font-display)', fontWeight: 700, fontSize: '1rem', color: '#F7B52C' }}>
+            Saarthi
           </span>
         </div>
       </header>
@@ -69,10 +69,10 @@ export default function GovernmentLayout() {
       <aside className={`gov-sidebar ${mobileMenuOpen ? 'open' : ''}`}>
         {/* Brand */}
         <div className="sidebar-brand">
-          <div className="brand-seal-mark">G</div>
+          <div className="brand-seal-mark" lang="hi" aria-hidden="true">सा</div>
           <div>
-            <div className="brand-name">SAARTHI // GOV</div>
-            <div className="brand-tagline">Welfare Analytics</div>
+            <div className="brand-name">Saarthi</div>
+            <div className="brand-tagline">Government console</div>
           </div>
         </div>
 

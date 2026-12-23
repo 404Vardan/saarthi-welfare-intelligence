@@ -140,7 +140,7 @@ export default function FeedbackWidget({ contextType = 'scheme', contextId, cont
               display: 'inline-flex',
               alignItems: 'center',
               gap: '4px',
-              color: usefulness === 'no' ? 'var(--seal-vermillion)' : 'var(--slate)',
+              color: usefulness === 'no' ? 'var(--accent)' : 'var(--slate)',
               fontWeight: 600
             }}
           >
@@ -167,7 +167,7 @@ export default function FeedbackWidget({ contextType = 'scheme', contextId, cont
                     className="btn btn-secondary"
                     style={{ padding: '10px', fontSize: '0.85rem', fontWeight: 600 }}
                   >
-                    ✓ {t('feedbackAlreadyKnew') || 'Yes, already knew'}
+                    {t('feedbackAlreadyKnew') || 'Yes, already knew'}
                   </button>
                   <button
                     type="button"
@@ -175,7 +175,7 @@ export default function FeedbackWidget({ contextType = 'scheme', contextId, cont
                     className="btn btn-primary"
                     style={{ padding: '10px', fontSize: '0.85rem', fontWeight: 600 }}
                   >
-                    ✨ {t('feedbackNewToMe') || 'No, new to me'}
+                    {t('feedbackNewToMe') || 'No, new to me'}
                   </button>
                 </div>
               </div>

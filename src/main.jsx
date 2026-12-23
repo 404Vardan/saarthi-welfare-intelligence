@@ -6,7 +6,6 @@ import { BrowserRouter } from 'react-router-dom';
 import './styles/tokens.css';
 import './styles/base.css';
 import './styles/components.css';
-import './styles/landing.css';
 import './styles/citizen.css';
 import './styles/government.css';
 import './styles/operations.css';

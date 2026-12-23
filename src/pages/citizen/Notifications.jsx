@@ -6,7 +6,7 @@ import { EmptyState } from '../../components/common/PageStates';
 import { applicationStatus, expiringDocuments, expiryText, missingDocuments, schemesToApplyFor } from '../../utils/citizenStatus';
 
 const KINDS = {
-  warning: [AlertTriangle, 'var(--seal-vermillion)'],
+  warning: [AlertTriangle, 'var(--error-red)'],
   success: [CheckCircle2, 'var(--ledger-green)'],
   info: [Bell, 'var(--brass-gold)']
 };
@@ -35,7 +35,7 @@ export default function CitizenNotifications() {
         {items.map(n => {
           const [Icon, color] = KINDS[n.kind];
           return (
-            <div key={n.key} className="list-row" style={{ background: '#FFFDF8', borderLeft: `4px solid ${color}` }}>
+            <div key={n.key} className="list-row" style={{ background: '#FFFFFF', borderLeft: `4px solid ${color}` }}>
               <div style={{ display: 'flex', gap: '12px' }}>
                 <Icon size={20} color={color} style={{ flexShrink: 0, marginTop: '2px' }} />
                 <div><strong>{n.title}</strong><div className="muted">{n.text}</div></div>

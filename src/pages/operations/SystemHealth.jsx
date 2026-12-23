@@ -141,8 +141,8 @@ export default function OpsSystemHealth() {
       <div
         className="card"
         style={{
-          background: '#FFFDF9',
-          borderLeft: `4px solid ${healthy ? 'var(--ledger-green)' : 'var(--seal-vermillion)'}`,
+          background: '#FFFFFF',
+          borderLeft: `4px solid ${healthy ? 'var(--ledger-green)' : 'var(--error-red)'}`,
           padding: '1.5rem',
           marginBottom: '1.5rem',
           display: 'flex',
@@ -154,8 +154,8 @@ export default function OpsSystemHealth() {
       >
         <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
           <div style={{
-            background: healthy ? 'rgba(31,122,77,0.1)' : 'rgba(193,68,45,0.1)',
-            color: healthy ? 'var(--ledger-green)' : 'var(--seal-vermillion)',
+            background: healthy ? 'rgba(31,122,77,0.1)' : 'rgba(46, 58, 168,0.1)',
+            color: healthy ? 'var(--ledger-green)' : 'var(--error-red)',
             padding: '10px',
             borderRadius: '50%'
           }}>
@@ -173,11 +173,11 @@ export default function OpsSystemHealth() {
 
         <div style={{ display: 'flex', gap: '20px', flexWrap: 'wrap', fontFamily: 'var(--font-mono)', fontSize: '0.85rem' }}>
           <div>
-            <div style={{ color: 'var(--slate)', fontSize: '10px', textTransform: 'uppercase' }}>Database Latency</div>
+            <div style={{ color: 'var(--slate)', fontSize: '10px' }}>Database Latency</div>
             <div style={{ fontWeight: 700, color: 'var(--ink-navy)' }}>{liveDbLatency}</div>
           </div>
           <div>
-            <div style={{ color: 'var(--slate)', fontSize: '10px', textTransform: 'uppercase' }}>AST Engine Latency</div>
+            <div style={{ color: 'var(--slate)', fontSize: '10px' }}>AST Engine Latency</div>
             <div style={{ fontWeight: 700, color: 'var(--ledger-green)' }}>{liveEngineLatency}</div>
           </div>
         </div>
@@ -189,7 +189,7 @@ export default function OpsSystemHealth() {
           <div key={idx} className="card" style={{ padding: '1.5rem' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '10px' }}>
               <div>
-                <span style={{ fontSize: '10px', fontFamily: 'var(--font-mono)', color: 'var(--brass-gold)', textTransform: 'uppercase', fontWeight: 700 }}>
+                <span style={{ fontSize: '10px', fontFamily: 'var(--font-mono)', color: 'var(--brass-gold)', fontWeight: 700 }}>
                   {svc.type}
                 </span>
                 <h4 style={{ fontFamily: 'var(--font-display)', color: 'var(--ink-navy)', margin: '2px 0 0 0', fontSize: '1rem' }}>

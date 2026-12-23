@@ -83,12 +83,12 @@ export default function CitizenHousehold() {
       {tab === 'members' && (
         <div className="stack">
           {adding && <MemberForm onDone={() => setAdding(false)} />}
-          <div className="list-row" style={{ background: '#FFFDF8' }}>
+          <div className="list-row" style={{ background: '#FFFFFF' }}>
             <div><strong>{profile?.full_name || 'You'}</strong> <span className="muted">(you)</span><div className="muted">{describe(profile)}</div></div>
             <Link to="/citizen/profile" className="btn btn-secondary btn-sm">Edit</Link>
           </div>
           {household.map(m => (
-            <div key={m.id} className="list-row" style={{ background: '#FFFDF8' }}>
+            <div key={m.id} className="list-row" style={{ background: '#FFFFFF' }}>
               <div><strong>{m.name}</strong> <span className="muted">({formatLabel(m.relation)})</span><div className="muted">{describe(m)}</div></div>
               <button type="button" className="btn btn-secondary btn-sm" disabled={removing === m.id} aria-label={`Remove ${m.name}`} onClick={() => remove(m)}><Trash2 size={14} /> Remove</button>
             </div>
