@@ -375,7 +375,7 @@ If you discover a security vulnerability or sensitive data exposure, please cons
 
 ## 📄 License & Statutory Disclaimer
 
-- **Software License**: The Saarthi codebase and architecture are licensed under the [MIT License](LICENSE).
+- **Software License**: The Saarthi codebase and architecture are licensed under the [MIT License](LICENSE). See [NOTICE.md](NOTICE.md) for the disclaimer on scheme data.
 - **Government Information**: Public welfare scheme details, guidelines, and gazette criteria are sourced from public domain materials published by the Government of India and respective State Government ministries.
 - **Non-Affiliation**: Saarthi is an independent, open-source GovTech research project. It is **not** officially affiliated with, endorsed by, or operated by the Government of India or any state administration.
 

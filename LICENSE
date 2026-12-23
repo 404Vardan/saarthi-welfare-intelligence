@@ -19,12 +19,3 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
-
----
-
-### Important Disclaimer Regarding Welfare Scheme Data and Government Notices
-
-1. **Software vs. Statutory Information**: The MIT License above applies to the Saarthi source code, architecture, evaluation logic, and associated tooling created by the project authors and contributors.
-2. **Third-Party & Government Information**: Information, guidelines, eligibility criteria, portal links, and documentation requirements regarding Central and State Government schemes are derived from publicly available government gazette notifications, ministry guidelines, and official departmental portals. Such statutory and public policy information remains in the public domain and/or the property of the respective ministries, departments, and statutory bodies of the Government of India and State Governments.
-3. **No Official Affiliation**: Saarthi is an independent, open-source GovTech research project. It is not officially affiliated with, endorsed by, or operated by the Government of India or any State Government administration.
-4. **No Statutory Guarantee**: While Saarthi incorporates automated test suites and deterministic rule validation, automated evaluations represent algorithmic determinations based on encoded schema rules and do not constitute legal or statutory certification. Official entitlement decisions rest solely with the respective competent government authorities.
