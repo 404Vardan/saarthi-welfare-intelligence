@@ -11,6 +11,7 @@ const REPLIES = {
     unknown: (scheme, fields) => `Saarthi cannot decide on ${scheme} yet. It needs these answers from your Welfare Passport: ${fields}.`,
     informational: scheme => `Saarthi has no machine-checkable rules for ${scheme}, so please confirm your eligibility on its official page.`,
     summary: (n, names) => `Your profile meets the rules of ${n} schemes, including ${names}. Open Recommendations to see the reason for each one.`,
+    confirm: conditions => ` You still need to confirm: ${conditions}.`,
     met: 'Met', notMet: 'Not met'
   },
   hi: {
@@ -22,6 +23,7 @@ const REPLIES = {
     unknown: (scheme, fields) => `${scheme} पर अभी निर्णय नहीं हो सकता। वेलफेयर पासपोर्ट में यह जानकारी दें: ${fields}।`,
     informational: scheme => `${scheme} के नियम यहाँ जाँचे नहीं जा सकते। कृपया आधिकारिक पेज पर पात्रता देखें।`,
     summary: (n, names) => `आपकी प्रोफ़ाइल ${n} योजनाओं के नियम पूरे करती है, जैसे ${names}। हर योजना का कारण सिफ़ारिशें पेज पर देखें।`,
+    confirm: conditions => ` इसकी पुष्टि करें: ${conditions}।`,
     met: 'पूरा', notMet: 'पूरा नहीं'
   },
   gu: {
@@ -33,6 +35,7 @@ const REPLIES = {
     unknown: (scheme, fields) => `${scheme} વિશે હજુ નિર્ણય થઈ શકતો નથી. વેલફેર પાસપોર્ટમાં આ માહિતી આપો: ${fields}.`,
     informational: scheme => `${scheme} ના નિયમો અહીં ચકાસી શકાતા નથી. કૃપા કરીને સત્તાવાર પેજ પર પાત્રતા જુઓ.`,
     summary: (n, names) => `તમારી પ્રોફાઇલ ${n} યોજનાઓના નિયમો પૂરા કરે છે, જેમ કે ${names}. દરેકનું કારણ ભલામણો પેજ પર જુઓ.`,
+    confirm: conditions => ` આની પુષ્ટિ કરો: ${conditions}.`,
     met: 'પૂરું', notMet: 'પૂરું નથી'
   }
 };
@@ -76,7 +79,10 @@ export function answerFromRules(question, evaluations = [], lang = 'en') {
   if (scheme) {
     const reasons = status => (scheme.ruleBreakdown || []).filter(r => r.status === status).slice(0, 3)
       .map(r => `${status === 'passed' ? text.met : text.notMet}: ${r.rule} (${r.citizenValue}).`).join(' ');
-    if (scheme.status === 'eligible' || scheme.status === 'partially_verified') return text.eligible(scheme.schemeName, reasons('passed'), scheme.benefit);
+    if (scheme.status === 'eligible' || scheme.status === 'partially_verified') {
+      const open = scheme.status === 'partially_verified' ? scheme.unencodedConditions || [] : [];
+      return text.eligible(scheme.schemeName, reasons('passed'), scheme.benefit) + (open.length ? text.confirm(open.join('; ')) : '');
+    }
     if (scheme.status === 'insufficient_data') {
       return text.unknown(scheme.schemeName, (scheme.ruleBreakdown || []).filter(r => r.isMissingData).map(r => r.rule).join(', '));
     }

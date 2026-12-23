@@ -95,15 +95,19 @@ export function toHouseholdMember(member, profileId) {
   };
 }
 
+// The registry lists these schemes a second time under another code; count the money once
+const LISTED_TWICE = ['janani-suraksha-084', 'housing-sbm-toilet-grant-170'];
+
 /** "₹6,000 / year" → what a household can count on; insurance, loans and in-kind help are excluded. */
 export function cashBenefit(item) {
   const none = { annual: 0, oneTime: 0 };
+  if (LISTED_TWICE.includes(item?.schemeId || item?.id)) return none;
   const type = String(item?.type || '');
   if (/insur|loan|credit|cover|in_kind|service|savings|deposit|linkage|training|contributory|worker_id/.test(type)) return none;
   const amount = String(item?.benefitAmount || item?.benefit_amount || '');
   const detail = `${amount} ${item?.benefit || ''}`;
   const first = amount.match(/₹\s*([\d,]+)(?!\s*(?:lakh|crore))/i);
-  if (!first || /₹\s*[\d,]+\s*\/\s*(ha|hectare|kg|unit|day|acre|refill|litre|quintal)/i.test(amount) || /insurance|sum assured|cover\b|equivalent/i.test(amount)) return none;
+  if (!first || /₹\s*[\d,]+\s*\/\s*(ha|hectare|kg|unit|day|acre|refill|litre|quintal)/i.test(amount) || /insurance|sum assured|cover\b|equivalent|deduction|discount|per bag/i.test(amount)) return none;
   const value = Number(first[1].replace(/,/g, ''));
   if (!value) return none;
   if (/\/\s*month|per month|monthly/i.test(amount)) return { annual: value * 12, oneTime: 0 };

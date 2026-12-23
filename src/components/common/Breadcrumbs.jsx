@@ -55,6 +55,6 @@ export default function Breadcrumbs({ items = [] }) {
 }
 
 const LABELS = {
-  explorer: 'Schemes', profile: 'Welfare Passport', audit: 'Application Lookup', 'policy-lab': 'Policy Lab',
-  'gap-analysis': 'Welfare Gaps', fraud: 'Risk', dashboard: 'Overview'
+  explorer: 'Schemes', profile: 'Welfare Passport', audit: 'Application lookup', 'policy-lab': 'Policy lab',
+  'gap-analysis': 'Gap analysis', fraud: 'Risk signals', dashboard: 'Overview'
 };

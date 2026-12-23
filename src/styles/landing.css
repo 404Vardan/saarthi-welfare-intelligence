@@ -1339,7 +1339,8 @@
 @media (max-width: 640px) {
   .landing-nav-container { padding: 10px 14px; gap: 10px; }
   .landing-header .brand-subtitle { display: none; }
-  .nav-actions { gap: 8px; }
+  .nav-actions { gap: 6px; }
+  .landing-header .brand-title { font-size: 17px; letter-spacing: 0.02em; }
   .btn-nav-primary, .btn-nav-outline { padding: 8px 10px; font-size: 12.5px; white-space: nowrap; }
 }
 .legal-page { max-width: 760px; margin: 0 auto; padding: 2rem 1rem 4rem; }
@@ -1347,4 +1348,4 @@
 .legal-page h2 { font-size: 1.2rem; margin: 1.75rem 0 6px; }
 .legal-page p, .legal-page li { line-height: 1.7; font-size: 0.95rem; }
 .legal-page ul { padding-left: 1.2rem; }
-.engine-examples { text-align: left; }
+.engine-examples { text-align: left; color: var(--ink-navy); }
