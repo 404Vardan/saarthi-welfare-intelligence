@@ -7,7 +7,8 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
-    "test": "node --env-file=.env scripts/test-engine.js"
+    "sync:engine": "node scripts/sync-edge-engine.js",
+    "test": "node scripts/test-engine.js && node scripts/test_campus_coverage.js && node --test scripts/test-regressions.js"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.49.1",

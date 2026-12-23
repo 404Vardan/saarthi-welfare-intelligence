@@ -80,13 +80,13 @@ export default function ProblemSection() {
         {/* Section Header */}
         <div className="section-header-centered">
           <div className="section-eyebrow">
-            <span>SECTION 02 // THE DISCOVERY GAP</span>
+            <span>THE PROBLEM</span>
           </div>
           <h2 className="section-heading-primary">
             WELFARE IS EVERYWHERE. DISCOVERY IS NOT.
           </h2>
           <p className="section-lead-paragraph">
-            The information exists. The connection is difficult. Citizens often have to navigate different schemes, eligibility conditions, documents, and application channels without knowing which path is relevant to them.
+            The information exists, but it is scattered. People have to search through schemes, conditions, documents and offices without knowing which ones matter to them.
           </p>
         </div>
 
@@ -95,10 +95,10 @@ export default function ProblemSection() {
           <div className="fragmentation-top-bar">
             <div className="frag-bar-left">
               <AlertCircle size={15} style={{ color: 'var(--seal-vermillion)' }} />
-              <span className="frag-bar-title">THE FRAGMENTED WELFARE ECOSYSTEM // DISCONNECTED REALITY</span>
+              <span className="frag-bar-title">WHERE PEOPLE GET STUCK</span>
             </div>
             <div className="frag-bar-right">
-              <span>ZERO CENTRALIZED TRACEABILITY</span>
+              <span>SELECT A STEP</span>
             </div>
           </div>
 
@@ -141,20 +141,20 @@ export default function ProblemSection() {
           <div className="fragmentation-detail-panel">
             <div className="detail-panel-grid">
               <div className="detail-panel-left">
-                <div className="detail-kicker">INSPECTING FRICTION POINT:</div>
+                <div className="detail-kicker">WHAT GOES WRONG</div>
                 <h3 className="detail-title">{activeSilo.title} — {activeSilo.issue}</h3>
                 <p className="detail-desc">{activeSilo.desc}</p>
               </div>
 
               <div className="detail-panel-right">
                 <div className="detail-insight-box">
-                  <div className="insight-label">THE CITIZEN REALITY:</div>
+                  <div className="insight-label">WHAT IT MEANS</div>
                   <div className="insight-quote">
-                    "Citizens spend weeks visiting multiple offices or asking local intermediaries, often learning about an eligibility disqualifier only at the final submission counter."
+                    People can visit several offices before learning that one condition rules them out.
                   </div>
                   <div className="insight-solution-hook">
-                    <span>How Saarthi solves this →</span>
-                    <strong>Structured deterministic rule evaluation before application.</strong>
+                    <span>What Saarthi does</span>
+                    <strong>It checks the rules before you apply.</strong>
                   </div>
                 </div>
               </div>
@@ -167,14 +167,14 @@ export default function ProblemSection() {
           <div className="contrast-item">
             <span className="contrast-tag tag-traditional">WITHOUT SAARTHI</span>
             <div className="contrast-text">
-              Guessing scheme names · Navigating 20+ portal circulars · Discovering missing documents post-rejection
+              Guessing scheme names · Searching many portals · Learning about missing documents after a rejection
             </div>
           </div>
           <div className="contrast-divider" />
           <div className="contrast-item">
             <span className="contrast-tag tag-saarthi">WITH SAARTHI</span>
             <div className="contrast-text">
-              Profile-first discovery · Explainable rule verification · Pre-application document readiness checklist
+              Schemes that fit your profile · A reason for each result · A document checklist before you apply
             </div>
           </div>
         </div>

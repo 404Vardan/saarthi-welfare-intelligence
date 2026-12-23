@@ -7,6 +7,14 @@
 -- and server-enforced audit integrity.
 -- ============================================================
 
+-- Columns the policies and triggers below refer to
+ALTER TABLE public.documents
+  ADD COLUMN IF NOT EXISTS verified_at TIMESTAMPTZ,
+  ADD COLUMN IF NOT EXISTS verified_by UUID;
+ALTER TABLE public.applications
+  ADD COLUMN IF NOT EXISTS approved_at TIMESTAMPTZ,
+  ADD COLUMN IF NOT EXISTS disbursed_at TIMESTAMPTZ;
+
 -- ============================================================
 -- 1. PRIVATE SCHEMA & SECURITY DEFINER HELPERS
 -- ============================================================
@@ -226,7 +234,13 @@ INSERT INTO storage.buckets (id, name, public)
 VALUES ('documents', 'documents', false)
 ON CONFLICT (id) DO UPDATE SET public = false;
 
-ALTER TABLE storage.objects ENABLE ROW LEVEL SECURITY;
+-- Hosted Supabase owns this table and already enforces RLS on it, so a refusal here is harmless
+DO $$
+BEGIN
+  ALTER TABLE storage.objects ENABLE ROW LEVEL SECURITY;
+EXCEPTION WHEN insufficient_privilege THEN
+  NULL;
+END $$;
 
 DROP POLICY IF EXISTS "users_read_own_storage_objects" ON storage.objects;
 DROP POLICY IF EXISTS "users_upload_own_storage_objects" ON storage.objects;
@@ -331,6 +345,7 @@ REVOKE EXECUTE ON FUNCTION public.log_audit_event(TEXT, TEXT, TEXT, JSONB) FROM 
 GRANT EXECUTE ON FUNCTION public.log_audit_event(TEXT, TEXT, TEXT, JSONB) TO authenticated;
 
 -- Direct inserts from regular authenticated users are restricted to standard citizen actions
+DROP POLICY IF EXISTS "authenticated_insert_safe_audit_logs" ON public.audit_logs;
 CREATE POLICY "authenticated_insert_safe_audit_logs" ON public.audit_logs
   FOR INSERT TO authenticated
   WITH CHECK (

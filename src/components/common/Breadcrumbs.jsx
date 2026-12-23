@@ -1,9 +1,11 @@
 import React from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { ChevronRight, Home } from 'lucide-react';
+import { useSchemes } from '../../context/SchemeContext';
 
 export default function Breadcrumbs({ items = [] }) {
   const location = useLocation();
+  const { schemes } = useSchemes();
 
   // If explicit items are passed, render them
   if (items.length > 0) {
@@ -32,29 +34,27 @@ export default function Breadcrumbs({ items = [] }) {
   const pathnames = location.pathname.split('/').filter(Boolean);
   if (pathnames.length <= 1) return null;
 
-  return (
-    <nav aria-label="Breadcrumb" style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '0.8rem', color: 'var(--slate)', marginBottom: '1.25rem' }}>
-      <Link to={`/${pathnames[0]}/dashboard`} style={{ display: 'flex', alignItems: 'center', color: 'var(--slate)', textDecoration: 'none' }}>
-        <Home size={14} />
-      </Link>
-      {pathnames.map((value, index) => {
-        const to = `/${pathnames.slice(0, index + 1).join('/')}`;
-        const isLast = index === pathnames.length - 1;
-        const formatted = value.replace(/-/g, ' ').replace(/\b\w/g, l => l.toUpperCase());
+  const [portal, page, id] = pathnames;
+  const label = value => LABELS[value] || value.replace(/-/g, ' ').replace(/\b\w/g, l => l.toUpperCase());
+  const parent = page === 'scheme' && portal === 'citizen' ? 'explorer' : page;
+  const crumbs = id
+    ? [{ label: label(parent), to: `/${portal}/${parent}` }, { label: schemes.find(s => s.id === id)?.short_name || label(page) }]
+    : [{ label: label(page) }];
 
-        return (
-          <React.Fragment key={to}>
-            <ChevronRight size={12} color="var(--border)" />
-            {isLast ? (
-              <span style={{ color: 'var(--ink-navy)', fontWeight: 600 }}>{formatted}</span>
-            ) : (
-              <Link to={to} style={{ color: 'var(--slate)', textDecoration: 'none' }}>
-                {formatted}
-              </Link>
-            )}
-          </React.Fragment>
-        );
-      })}
+  return (
+    <nav aria-label="Breadcrumb" className="breadcrumbs">
+      <Link to={`/${portal}/dashboard`} aria-label="Home"><Home size={14} /></Link>
+      {crumbs.map(c => (
+        <React.Fragment key={c.label}>
+          <ChevronRight size={12} aria-hidden="true" />
+          {c.to ? <Link to={c.to}>{c.label}</Link> : <span aria-current="page">{c.label}</span>}
+        </React.Fragment>
+      ))}
     </nav>
   );
 }
+
+const LABELS = {
+  explorer: 'Schemes', profile: 'Welfare Passport', audit: 'Application lookup', 'policy-lab': 'Policy lab',
+  'gap-analysis': 'Gap analysis', fraud: 'Risk signals', dashboard: 'Overview'
+};

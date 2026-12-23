@@ -1,6 +1,9 @@
+import { withKnownConditions } from '../engine/schemeConditions.js';
 import { supabase } from './supabaseClient.js';
 import { extendedSchemes } from './extendedSchemes.js';
 import { campusPilotSchemes } from './campusPilotSchemes.js';
+import { ASTOperators, EligibilityEngine } from '../engine/eligibilityEngine.js';
+import { DEMO_REGISTRY_KEYS, isDemoSession, readJson, writeJson } from '../utils/session.js';
 
 /**
  * Saarthi 17-Dimension Canonical Scheme Data Registry
@@ -9,7 +12,7 @@ import { campusPilotSchemes } from './campusPilotSchemes.js';
 
 // Helper to generate canonical scheme object
 function createScheme(data) {
-  return {
+  return withKnownConditions({
     id: data.id,
     scheme_code: data.scheme_code,
     official_name: data.official_name || data.name,
@@ -32,7 +35,7 @@ function createScheme(data) {
     },
     benefit: data.benefit || 'Statutory Welfare Benefit',
     benefit_amount: data.benefit_amount || data.quantum || 'Direct Benefit',
-    type: data.type || 'direct_benefit',
+    type: data.type || data.scheme_type || 'direct_benefit',
     processing_days: data.processing_days || data.days || 21,
     ast_rules: data.ast_rules || {
       combinator: 'AND',
@@ -62,30 +65,26 @@ function createScheme(data) {
       ],
       verification_authority: 'District Nodal Officer'
     },
-    deadlines: {
-      cycle: 'Open Year-Round',
-      next_installment_due: '2026-12-31'
-    },
+    deadlines: data.deadlines || null,
     official_source: data.official_source || {
-      gazette_number: `GOI-GAZETTE-${data.scheme_code}-2026`,
       provenance_tier: 'tier_1_primary',
       issuing_body: data.ministry || 'Government of India',
       official_url: data.official_url || data.url || 'https://india.gov.in',
-      verification_timestamp: data.last_verified_at || '2026-09-01T00:00:00Z',
-      verified_by: 'Saarthi Gazette Policy Parser v3.2',
-      sha256: `sha256:gazette_${data.scheme_code.toLowerCase().replace(/[^a-z0-9]/g, '')}_authenticated`
+      verification_timestamp: data.last_verified_at || '2026-09-01T00:00:00Z'
     },
     official_url: data.official_url || data.url || (data.official_source && data.official_source.official_url) || 'https://india.gov.in',
     campus_audience: data.campus_audience || [],
     context_tags: data.context_tags || data.tags || [],
     tags: data.tags || data.context_tags || [],
     rule_completeness: data.rule_completeness || 'VERIFIED',
+    unencoded_conditions: data.unencoded_conditions,
+    rule_coverage: data.rule_coverage,
     rule_version: data.rule_version || 'v1.0',
     version: data.rule_version || 'v1.0',
     effective_from: data.effective_from || '2020-01-01',
     last_verified_at: data.last_verified_at || '2026-09-01T00:00:00Z',
     status: data.status || 'active'
-  };
+  });
 }
 
 // 50+ BASE CANONICAL SCHEMES DATASET
@@ -603,7 +602,7 @@ const baseSeedSchemes = [
       combinator: 'AND',
       label: 'PM Surya Ghar Eligibility',
       rules: [
-        { field: 'citizen.house_ownership', op: 'IN', value: ['pucca', 'kuccha'], label: 'Applicant Owns Residential House / Roof Rights', impact: 'critical' }
+        { field: 'citizen.house_ownership', op: 'IN', value: ['pucca', 'semi_pucca', 'kuccha'], label: 'Applicant Owns Residential House / Roof Rights', impact: 'critical' }
       ]
     },
     rules: { house_ownership: ['pucca', 'kuccha'] },
@@ -1508,100 +1507,206 @@ for (const s of [...baseSeedSchemes, ...extendedSchemes.map(s => createScheme(s)
 
 export const canonicalSeedSchemes = mergedCanonicalSchemes;
 
-const LOCAL_SCHEMES_KEY = 'saarthi_master_schemes_registry_v2';
+// Edits made by the demo operator, stored on top of the bundled catalogue
+const LOCAL_OVERRIDES_KEY = DEMO_REGISTRY_KEYS.overrides;
+const FETCH_TIMEOUT_MS = 6000;
+
+const normalise = v => String(v || '').toLowerCase().replace(/[^a-z0-9\u0900-\u0aff]+/g, '');
+const hasRules = s => Boolean(s.ast_rules?.rules?.length) || Object.keys(s.rules || {}).length > 0;
+
+/**
+ * Combines the bundled catalogue with database rows. A database row overrides its bundled
+ * counterpart only when it carries a complete rule tree; older prototype rows (flat rules,
+ * no scheme code) would otherwise replace verified rules with weaker ones.
+ */
+export function mergeCatalogue(rows = [], overrides = {}) {
+  const byKey = new Map();
+  canonicalSeedSchemes.forEach((s, index) => {
+    [s.id, s.scheme_code, s.official_name].filter(Boolean).forEach(k => byKey.set(normalise(k), index));
+  });
+
+  const merged = [...canonicalSeedSchemes];
+  const added = [];
+
+  rows.forEach(row => {
+    const keys = [row.scheme_code, row.id, row.official_name, row.name, row.short_name].map(normalise).filter(Boolean);
+    const match = keys.map(k => byKey.get(k)).find(i => i !== undefined);
+    if (match !== undefined) {
+      if (row.ast_rules?.rules?.length) {
+        const defined = Object.fromEntries(Object.entries(row).filter(([, v]) => v !== null && v !== undefined));
+        // Keep the bundled id: saved schemes and applications refer to it
+        merged[match] = createScheme({ ...merged[match], ...defined, id: merged[match].id });
+      }
+    } else if (row.scheme_code && hasRules(row)) {
+      added.push(createScheme(row));
+    }
+  });
+
+  const result = [...added, ...merged].map(s => overrides[s.id] || s);
+  const known = new Set(result.map(s => s.id));
+  return [...Object.values(overrides).filter(s => s?.id && !known.has(s.id)), ...result];
+}
+
+const localOverrides = () => (isDemoSession() ? readJson(LOCAL_OVERRIDES_KEY, {}) || {} : {});
+
+const saveLocalOverride = scheme => {
+  writeJson(LOCAL_OVERRIDES_KEY, { ...(readJson(LOCAL_OVERRIDES_KEY, {}) || {}), [scheme.id]: scheme });
+};
+
+const withTimeout = (promise, ms) => new Promise((resolve, reject) => {
+  const timer = setTimeout(() => reject(new Error('Scheme registry request timed out')), ms);
+  Promise.resolve(promise).then(
+    v => { clearTimeout(timer); resolve(v); },
+    e => { clearTimeout(timer); reject(e); }
+  );
+});
+
+const RULE_OPERATORS = Object.keys(ASTOperators);
+const LEGACY_RULE_KEYS = [
+  'income_limit', 'income_type', 'min_age', 'max_age', 'gender', 'category', 'occupation', 'state',
+  'area_type', 'land_ownership', 'house_ownership', 'education', 'bpl_required', 'bank_account_required'
+];
+
+/**
+ * Checks rules typed by an operator and returns them as a rule tree.
+ * Accepts a tree ({ combinator, rules }) or the short form ({ "min_age": 18, … }).
+ */
+export function parseRules(input) {
+  let value = input;
+  if (typeof input === 'string') {
+    try {
+      value = JSON.parse(input);
+    } catch (err) {
+      return { error: `Invalid JSON: ${err.message}` };
+    }
+  }
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return { error: 'Rules must be a JSON object.' };
+
+  if (!value.combinator && !value.rules) {
+    const unknown = Object.keys(value).filter(k => !LEGACY_RULE_KEYS.includes(k));
+    if (unknown.length) return { error: `The engine does not know: ${unknown.join(', ')}.` };
+    value = EligibilityEngine.convertLegacyRulesToAST(value);
+  }
+
+  const check = node => {
+    if (!node || typeof node !== 'object') return 'Each rule must be an object.';
+    if (node.combinator || node.rules) {
+      if (!['AND', 'OR', 'NOT'].includes(node.combinator)) return `Unknown combinator "${node.combinator}". Use AND, OR or NOT.`;
+      if (!Array.isArray(node.rules) || node.rules.length === 0) return `The ${node.combinator} group has no rules.`;
+      return node.rules.map(check).find(Boolean);
+    }
+    if (!/^(citizen|household)\.\w+$/.test(node.field || '')) return `Unknown field "${node.field}". Fields start with citizen. or household.`;
+    if (!RULE_OPERATORS.includes(node.op)) return `Unknown operator "${node.op}" on ${node.field}. Use ${RULE_OPERATORS.join(', ')}.`;
+    if (node.value === undefined) return `${node.field} has no value to compare with.`;
+    if (['IN', 'NOT_IN', 'BETWEEN'].includes(node.op) && !Array.isArray(node.value)) return `${node.op} on ${node.field} needs a list.`;
+    return null;
+  };
+  const error = check(value);
+  return error ? { error } : { ast: value };
+}
+
+/** Next minor rule version: v1.0 → v1.1 */
+export const nextRuleVersion = (current = 'v1.0') => {
+  const [major, minor] = String(current).replace(/^v/i, '').split('.').map(n => parseInt(n, 10));
+  return `v${major || 1}.${(minor || 0) + 1}`;
+};
 
 export const SchemesData = {
+  /** The catalogue available immediately, without waiting for the network */
+  getBundledSchemes() {
+    return mergeCatalogue([], localOverrides());
+  },
+
   async fetchAllSchemes() {
-    try {
-      const { data, error } = await supabase
-        .from('schemes')
-        .select('*')
-        .eq('status', 'active');
-
-      if (!error && data && data.length >= 10) {
-        return data.map(s => createScheme({
-          id: s.id,
-          scheme_code: s.scheme_code,
-          official_name: s.official_name || s.name,
-          short_name: s.short_name,
-          ministry: s.ministry,
-          department: s.department,
-          government_level: s.government_level,
-          state: s.state,
-          category: s.category,
-          description: s.description,
-          benefit: s.benefit || s.benefits?.summary,
-          benefit_amount: s.benefit_amount || s.benefits?.quantum,
-          type: s.type || s.scheme_type,
-          ast_rules: s.ast_rules,
-          rules: s.rules,
-          exclusions: s.exclusions,
-          documents: s.documents,
-          official_url: s.official_source?.official_url,
-          rule_version: s.rule_version || 'v1.0'
-        }));
-      }
-    } catch (err) {
-      console.warn('Backend schemes query failed, using master registry:', err);
-    }
-
-    const local = localStorage.getItem(LOCAL_SCHEMES_KEY);
-    if (local) {
+    if (!isDemoSession()) {
       try {
-        const parsed = JSON.parse(local);
-        if (parsed && parsed.length >= canonicalSeedSchemes.length) return parsed;
-      } catch {
-        // ignore
+        const { data, error } = await withTimeout(
+          supabase.from('schemes').select('*').eq('status', 'active'),
+          FETCH_TIMEOUT_MS
+        );
+        if (error) throw new Error(error.message);
+        return mergeCatalogue(data || []);
+      } catch (err) {
+        console.warn('[Saarthi] Using the bundled scheme catalogue:', err.message);
       }
     }
-
-    localStorage.setItem(LOCAL_SCHEMES_KEY, JSON.stringify(canonicalSeedSchemes));
-    return canonicalSeedSchemes;
+    return this.getBundledSchemes();
   },
 
   async addScheme(newScheme) {
-    const formatted = createScheme({
-      id: 'scheme-' + Date.now(),
-      ...newScheme,
-      status: 'active'
-    });
-
-    try {
-      await supabase.from('schemes').insert(formatted);
-    } catch (err) {
-      console.warn('Supabase scheme insert offline, persisting locally:', err);
-    }
+    const code = String(newScheme.scheme_code || '').trim();
+    const name = String(newScheme.official_name || newScheme.name || '').trim();
+    if (!code || !name) throw new Error('A scheme code and an official title are required.');
 
     const current = await this.fetchAllSchemes();
-    const updated = [formatted, ...current.filter(s => s.id !== formatted.id)];
-    localStorage.setItem(LOCAL_SCHEMES_KEY, JSON.stringify(updated));
-    return formatted;
+    if (current.some(s => normalise(s.scheme_code) === normalise(code))) {
+      throw new Error(`Scheme code "${code}" already exists in the registry.`);
+    }
+
+    const formatted = createScheme({ ...newScheme, id: `scheme-${normalise(code)}-${Date.now()}`, status: 'active' });
+
+    if (isDemoSession()) {
+      saveLocalOverride(formatted);
+      return formatted;
+    }
+
+    const { data, error } = await supabase.from('schemes').insert(toSchemeRow(formatted)).select().single();
+    if (error) throw new Error(error.message);
+    return createScheme({ ...formatted, id: data?.id || formatted.id });
   },
 
   async updateSchemeVersion(schemeId, updatedData, changeNote = '') {
-    const current = await this.fetchAllSchemes();
-    const target = current.find(s => s.id === schemeId);
+    const target = (await this.fetchAllSchemes()).find(s => s.id === schemeId);
     if (!target) throw new Error('Scheme not found in registry.');
 
-    // Compute next semver (e.g. v1.0 -> v1.1)
-    const currentVer = target.rule_version || 'v1.0';
-    const parts = currentVer.replace('v', '').split('.').map(Number);
-    const nextVer = `v${parts[0] || 1}.${(parts[1] || 0) + 1}`;
-
-    const newVersionRecord = {
+    const version = nextRuleVersion(target.rule_version);
+    const revised = {
       ...target,
       ...updatedData,
-      rule_version: nextVer,
-      version: nextVer,
+      rule_version: version,
+      version,
       last_modified: new Date().toISOString(),
-      change_note: changeNote || 'Gazette rule threshold update'
+      change_note: changeNote || 'Rule update'
     };
 
-    const updated = current.map(s => s.id === schemeId ? newVersionRecord : s);
-    localStorage.setItem(LOCAL_SCHEMES_KEY, JSON.stringify(updated));
-    return newVersionRecord;
+    if (isDemoSession()) {
+      saveLocalOverride(revised);
+      return revised;
+    }
+
+    const { error } = await supabase.from('schemes').upsert(toSchemeRow(revised), { onConflict: 'scheme_code' });
+    if (error) throw new Error(error.message);
+    return revised;
   }
 };
+
+/** Columns of the `schemes` table (see app_integrity_migration.sql) */
+function toSchemeRow(s) {
+  return {
+    scheme_code: s.scheme_code,
+    name: s.official_name,
+    official_name: s.official_name,
+    short_name: s.short_name,
+    ministry: s.ministry,
+    department: s.department,
+    government_level: s.government_level,
+    state: s.state,
+    category: s.category,
+    description: s.description,
+    benefit: s.benefit,
+    benefit_amount: s.benefit_amount,
+    scheme_type: s.type,
+    processing_days: s.processing_days,
+    ast_rules: s.ast_rules,
+    rules: s.rules || {},
+    exclusions: s.exclusions,
+    documents: s.documents,
+    official_url: s.official_url,
+    rule_completeness: s.rule_completeness,
+    rule_version: s.rule_version,
+    status: 'active'
+  };
+}
 
 export const fallbackSeedSchemes = canonicalSeedSchemes;
 

@@ -1,375 +1,164 @@
 import { supabase } from './supabaseClient.js';
+import { documentStatus, findDocument } from '../engine/eligibilityEngine.js';
+import { isDemoId, readJson, writeJson } from '../utils/session.js';
 
-const LOCAL_STORAGE_KEY = 'saarthi_citizen_documents';
+const storageKey = profileId => `saarthi_documents_${profileId}`;
+const SIGNED_URL_SECONDS = 3600;
+const EXPIRING_SOON_DAYS = 60;
 
-// Rich initial categorized documents with expiry tracking
-const defaultSeedDocuments = [
-  {
-    id: 'doc-aadhaar',
-    name: 'Aadhaar Card (UIDAI e-KYC)',
-    category: 'identity',
-    docNumber: 'XXXX-XXXX-4819',
-    type: 'application/pdf',
-    status: 'verified',
-    size: '1.2 MB',
-    fileUrl: '#',
-    uploadedAt: '10 Jan 2026',
-    expiryDate: null, // Aadhaar doesn't expire
-    daysToExpiry: null,
-    issuingAuthority: 'Unique Identification Authority of India (UIDAI)'
-  },
-  {
-    id: 'doc-income',
-    name: 'Income Certificate (Revenue Authority)',
-    category: 'income',
-    docNumber: 'INC/2025/SUR/88412',
-    type: 'application/pdf',
-    status: 'expiring_soon',
-    size: '1.8 MB',
-    fileUrl: '#',
-    uploadedAt: '15 Oct 2025',
-    expiryDate: '2026-10-06', // ~23 days from current mock date
-    daysToExpiry: 23,
-    issuingAuthority: 'Office of the Mamlatdar / Tehsildar, Surat'
-  },
-  {
-    id: 'doc-land',
-    name: 'Land Record (7/12 RoR & 8A Extract)',
-    category: 'land',
-    docNumber: 'SUR-KHA-2025-9921',
-    type: 'application/pdf',
-    status: 'verified',
-    size: '2.1 MB',
-    fileUrl: '#',
-    uploadedAt: '05 Jan 2026',
-    expiryDate: '2027-01-05',
-    daysToExpiry: 479,
-    issuingAuthority: 'AnyRoR Gujarat Revenue Department'
-  },
-  {
-    id: 'doc-bank',
-    name: 'Bank Passbook (DBT-Seeded Account)',
-    category: 'financial',
-    docNumber: 'SBIN0004921 - A/C **3918',
-    type: 'application/pdf',
-    status: 'verified',
-    size: '2.4 MB',
-    fileUrl: '#',
-    uploadedAt: '12 Jan 2026',
-    expiryDate: null,
-    daysToExpiry: null,
-    issuingAuthority: 'State Bank of India (Surat Main Branch)'
-  },
-  {
-    id: 'doc-ration',
-    name: 'Ration Card (NFSA / BPL Priority)',
-    category: 'household',
-    docNumber: 'RC-GUJ-24-11094',
-    type: 'application/pdf',
-    status: 'verified',
-    size: '950 KB',
-    fileUrl: '#',
-    uploadedAt: '04 Feb 2026',
-    expiryDate: '2028-12-31',
-    daysToExpiry: 839,
-    issuingAuthority: 'Food & Civil Supplies Department'
-  },
-  {
-    id: 'doc-caste',
-    name: 'OBC Non-Creamy Layer Certificate',
-    category: 'category',
-    docNumber: 'NCL-2025-SUR-3391',
-    type: 'application/pdf',
-    status: 'verified',
-    size: '1.4 MB',
-    fileUrl: '#',
-    uploadedAt: '18 Nov 2025',
-    expiryDate: '2026-11-18',
-    daysToExpiry: 66,
-    issuingAuthority: 'Sub-Divisional Magistrate (SDM)'
-  }
-];
+export const MAX_DOCUMENT_BYTES = 10 * 1024 * 1024;
+export const ACCEPTED_DOCUMENT_TYPES = ['application/pdf', 'image/jpeg', 'image/png', 'image/webp'];
+
+const formatDate = value => new Date(value || Date.now()).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' });
+
+const formatSize = bytes => {
+  if (!bytes) return null;
+  return bytes >= 1024 * 1024 ? `${(bytes / 1024 / 1024).toFixed(1)} MB` : `${Math.max(1, Math.round(bytes / 1024))} KB`;
+};
+
+const daysUntil = date => (date ? Math.ceil((new Date(date) - new Date()) / 86400000) : null);
+
+/** Status shown to the citizen: expiry is computed, never trusted from storage */
+const withExpiry = doc => {
+  const daysToExpiry = daysUntil(doc.expiryDate);
+  let status = documentStatus(doc);
+  if (status === 'verified' && daysToExpiry !== null && daysToExpiry <= EXPIRING_SOON_DAYS) status = 'expiring_soon';
+  return { ...doc, status, daysToExpiry };
+};
+
+const READINESS = { verified: 1, expiring_soon: 0.8, under_review: 0.5, uploaded: 0.3 };
+
+const signedUrl = async path => {
+  if (!path || path === '#') return null;
+  // Older rows stored a full URL rather than the path inside the private bucket
+  const relative = path.includes('/documents/') ? path.split('/documents/')[1] : path;
+  const { data, error } = await supabase.storage.from('documents').createSignedUrl(relative, SIGNED_URL_SECONDS);
+  return error ? null : data?.signedUrl || null;
+};
 
 export const DocumentsAPI = {
-  async fetchUserDocuments(profileId) {
-    try {
-      if (profileId && profileId !== 'demo-citizen-01') {
-        const { data, error } = await supabase
-          .from('documents')
-          .select('*')
-          .eq('profile_id', profileId)
-          .order('uploaded_at', { ascending: false });
-
-        if (error) {
-          console.error('[DocumentsAPI] Database query error:', error.message);
-          if (import.meta.env.PROD) return [];
-        } else if (data) {
-          // Generate time-limited signed URLs for each private document
-          const docsWithSignedUrls = await Promise.all(data.map(async (d) => {
-            let secureUrl = null;
-            if (d.file_url && d.file_url !== '#') {
-              try {
-                // If it's stored in Supabase private bucket, generate 1-hour signed URL
-                const pathParts = d.file_url.split('/documents/');
-                const relativePath = pathParts.length > 1 ? pathParts[1] : d.file_url;
-                const { data: signedData, error: signErr } = await supabase.storage
-                  .from('documents')
-                  .createSignedUrl(relativePath, 3600);
-                if (!signErr && signedData?.signedUrl) {
-                  secureUrl = signedData.signedUrl;
-                } else {
-                  // Do not downgrade to public or raw file_url!
-                  secureUrl = null;
-                }
-              } catch {
-                secureUrl = null;
-              }
-            }
-
-            return {
-              id: d.id,
-              name: d.name,
-              category: d.category || 'identity',
-              docNumber: d.document_number || 'DOC-PENDING',
-              type: d.file_type || 'application/pdf',
-              status: d.status || 'uploaded',
-              size: d.file_size ? `${(d.file_size / 1024 / 1024).toFixed(1)} MB` : '1.2 MB',
-              fileUrl: secureUrl,
-              uploadedAt: new Date(d.uploaded_at || Date.now()).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }),
-              expiryDate: d.expiry_date || null,
-              daysToExpiry: d.expiry_date ? Math.ceil((new Date(d.expiry_date) - new Date()) / (1000 * 60 * 60 * 24)) : null,
-              issuingAuthority: d.issuing_authority || 'Official Issuing Authority'
-            };
-          }));
-
-          return docsWithSignedUrls;
-        }
-      }
-    } catch (err) {
-      console.error('[DocumentsAPI] Backend documents query failed:', err.message);
-      if (import.meta.env.PROD) return [];
-    }
-
-    // Demo Mode Only
-    if (profileId === 'demo-citizen-01') {
-      const local = localStorage.getItem(LOCAL_STORAGE_KEY);
-      if (local) {
-        try {
-          return JSON.parse(local);
-        } catch {
-          // ignore
-        }
-      }
-      localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(defaultSeedDocuments));
-      return defaultSeedDocuments;
-    }
-
-    return [];
+  mapRow(d, fileUrl) {
+    return withExpiry({
+      id: d.id,
+      name: d.name,
+      category: d.category || 'identity',
+      docNumber: d.document_number || null,
+      type: d.file_type || null,
+      status: d.status || 'uploaded',
+      size: formatSize(d.file_size),
+      fileUrl,
+      uploadedAt: formatDate(d.uploaded_at),
+      expiryDate: d.expiry_date || null,
+      issuingAuthority: d.issuing_authority || null
+    });
   },
 
-  async uploadDocument(profileId, fileObj, metadata = {}) {
-    const isAuthenticatedUser = profileId && profileId !== 'demo-citizen-01';
-    const fileName = fileObj.name || 'Uploaded_Proof.pdf';
-    const fileSizeFormatted = fileObj.size ? `${(fileObj.size / 1024 / 1024).toFixed(1)} MB` : '1.5 MB';
-    const cleanDocName = metadata.name || fileName.replace(/\.[^/.]+$/, '');
-    let storageFilePath = null;
-    let signedUrl = null;
+  /** @param seed documents a demo persona starts with */
+  async fetchUserDocuments(profileId, seed = []) {
+    if (!profileId) return [];
+    if (isDemoId(profileId)) return (readJson(storageKey(profileId)) || seed).map(withExpiry);
 
-    // 1. Upload to Supabase Storage private bucket 'documents'
-    if (isAuthenticatedUser) {
-      storageFilePath = `${profileId}/${Date.now()}_${fileName}`;
-      const { data: storageData, error: storageError } = await supabase.storage
-        .from('documents')
-        .upload(storageFilePath, fileObj, { upsert: true });
+    const { data, error } = await supabase
+      .from('documents')
+      .select('*')
+      .eq('profile_id', profileId)
+      .order('uploaded_at', { ascending: false });
 
-      if (storageError) {
-        console.error('[DocumentsAPI] Supabase storage upload failed:', storageError.message);
-        throw new Error(`Document storage upload failed: ${storageError.message}`);
-      }
+    if (error) throw new Error(`Documents could not be loaded: ${error.message}`);
+    return Promise.all((data || []).map(async d => this.mapRow(d, await signedUrl(d.file_url).catch(() => null))));
+  },
 
-      if (storageData) {
-        const { data: signedData, error: signErr } = await supabase.storage
-          .from('documents')
-          .createSignedUrl(storageFilePath, 3600); // 1-hour secure URL
-        if (!signErr && signedData?.signedUrl) {
-          signedUrl = signedData.signedUrl;
-        }
-      }
-    }
+  /** Returns a reason when a file cannot be accepted, otherwise null */
+  validateFile(file) {
+    if (!file) return 'Choose a file to upload.';
+    if (!ACCEPTED_DOCUMENT_TYPES.includes(file.type)) return 'Upload a PDF, JPG, PNG or WebP file.';
+    if (file.size === 0) return 'This file is empty.';
+    if (file.size > MAX_DOCUMENT_BYTES) return 'The file is larger than 10 MB.';
+    return null;
+  },
 
-    // 2. Metadata record — status is 'uploaded', NEVER auto-'verified' by client
-    const newDocRecord = {
-      id: crypto.randomUUID ? crypto.randomUUID() : 'doc-' + Date.now(),
-      name: cleanDocName,
-      category: metadata.category || 'user_upload',
-      docNumber: metadata.docNumber || `DOC-${Math.floor(100000 + Math.random() * 900000)}`,
-      type: fileObj.type || 'application/pdf',
-      status: 'uploaded', // Honest initial state awaiting official verification
-      size: fileSizeFormatted,
-      fileUrl: signedUrl,
-      uploadedAt: new Date().toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }),
-      expiryDate: metadata.expiryDate || '2027-12-31',
-      daysToExpiry: metadata.expiryDate ? Math.ceil((new Date(metadata.expiryDate) - new Date()) / (1000 * 60 * 60 * 24)) : 365,
-      issuingAuthority: metadata.issuingAuthority || 'Issuing Authority (Pending Verification)'
+  async uploadDocument(profileId, file, metadata = {}, seed = []) {
+    if (!profileId) throw new Error('Sign in to upload documents.');
+    const problem = this.validateFile(file);
+    if (problem) throw new Error(problem);
+
+    const record = {
+      id: crypto.randomUUID(),
+      name: metadata.name || file.name.replace(/\.[^/.]+$/, ''),
+      category: metadata.category || 'identity',
+      docNumber: metadata.docNumber || null,
+      type: file.type,
+      status: 'uploaded', // only an official can verify
+      size: formatSize(file.size),
+      fileUrl: null,
+      uploadedAt: formatDate(),
+      expiryDate: metadata.expiryDate || null,
+      issuingAuthority: metadata.issuingAuthority || null
     };
 
-    // 3. Insert into Supabase documents table
-    if (isAuthenticatedUser) {
-      const { data, error } = await supabase
-        .from('documents')
-        .insert({
-          id: newDocRecord.id,
-          profile_id: profileId,
-          name: newDocRecord.name,
-          category: newDocRecord.category,
-          document_number: newDocRecord.docNumber,
-          file_type: fileObj.type || 'application/pdf',
-          file_size: fileObj.size || 1500000,
-          file_url: storageFilePath,
-          status: 'uploaded',
-          expiry_date: newDocRecord.expiryDate,
-          issuing_authority: newDocRecord.issuingAuthority
-        })
-        .select()
-        .single();
-
-      if (error) {
-        console.error('[DocumentsAPI] Document metadata insert rejected by database:', error.message);
-        throw new Error(`Document registration failed: ${error.message}`);
-      }
-
-      if (data) {
-        newDocRecord.id = data.id;
-      }
-    } else {
-      // Demo session fallback
-      const existing = await this.fetchUserDocuments(profileId);
-      const updated = [newDocRecord, ...existing.filter(d => d.id !== newDocRecord.id && d.name !== newDocRecord.name)];
-      localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(updated));
+    if (isDemoId(profileId)) {
+      const existing = await this.fetchUserDocuments(profileId, seed);
+      writeJson(storageKey(profileId), [record, ...existing]);
+      return withExpiry(record);
     }
 
-    return newDocRecord;
+    const safeName = file.name.replace(/[^\w.-]+/g, '_').slice(-80);
+    const path = `${profileId}/${Date.now()}_${safeName}`;
+    const { error: storageError } = await supabase.storage.from('documents').upload(path, file, { contentType: file.type });
+    if (storageError) throw new Error(`The file could not be stored: ${storageError.message}`);
+
+    const { data, error } = await supabase
+      .from('documents')
+      .insert({
+        id: record.id,
+        profile_id: profileId,
+        name: record.name,
+        category: record.category,
+        document_number: record.docNumber,
+        file_type: file.type,
+        file_size: file.size,
+        file_url: path,
+        status: 'uploaded',
+        expiry_date: record.expiryDate,
+        issuing_authority: record.issuingAuthority
+      })
+      .select()
+      .single();
+
+    if (error) {
+      await supabase.storage.from('documents').remove([path]); // leave no orphaned file behind
+      throw new Error(`The document could not be registered: ${error.message}`);
+    }
+    return this.mapRow(data, await signedUrl(path).catch(() => null));
   },
 
-  // Authoritative Vault Completeness score: Evaluates category coverage and verification state
+  /** Vault completeness across the main proof categories */
   calculateReadinessScore(userDocuments = []) {
-    if (!userDocuments || userDocuments.length === 0) return 0;
-
-    const keyCategories = ['identity', 'income', 'land', 'financial', 'household'];
-    let verifiedScore = 0;
-    const now = new Date();
-
-    keyCategories.forEach(cat => {
-      const doc = userDocuments.find(d => d.category === cat);
-      if (doc) {
-        const isExpired = doc.expiryDate && new Date(doc.expiryDate) < now;
-        if (!isExpired) {
-          if (doc.status === 'verified') {
-            verifiedScore += 1.0;
-          } else if (doc.status === 'expiring_soon') {
-            verifiedScore += 0.8;
-          } else if (doc.status === 'under_review') {
-            verifiedScore += 0.5;
-          } else if (doc.status === 'uploaded') {
-            verifiedScore += 0.3;
-          }
-        }
-      }
-    });
-
-    return Math.min(100, Math.round((verifiedScore / keyCategories.length) * 100));
+    const categories = ['identity', 'income', 'land', 'financial', 'household'];
+    const total = categories.reduce((sum, category) => {
+      const scores = (userDocuments || []).filter(d => d.category === category).map(d => READINESS[documentStatus(d)] || 0);
+      return sum + Math.max(0, ...scores);
+    }, 0);
+    return Math.min(100, Math.round((total / categories.length) * 100));
   },
 
-  // Status-Aware Scheme Document Readiness:
-  // Distinguishes NOT_UPLOADED, UPLOADED, UNDER_REVIEW, VERIFIED, REJECTED, EXPIRED
-  calculateSchemeDocumentReadiness(schemeRequiredDocs = [], userDocuments = []) {
-    if (!schemeRequiredDocs || schemeRequiredDocs.length === 0) return 100;
-    if (!userDocuments || userDocuments.length === 0) return 0;
-
-    let totalScore = 0;
-    const now = new Date();
-
-    schemeRequiredDocs.forEach(reqDoc => {
-      const reqLower = reqDoc.toLowerCase();
-      const matchedDoc = userDocuments.find(uDoc => {
-        const uName = (uDoc.name || '').toLowerCase();
-        return (
-          uName.includes(reqLower) || reqLower.includes(uName) ||
-          (reqLower.includes('aadhaar') && uName.includes('aadhaar')) ||
-          (reqLower.includes('income') && uName.includes('income')) ||
-          (reqLower.includes('land') && (uName.includes('land') || uName.includes('7/12') || uName.includes('ror'))) ||
-          (reqLower.includes('bank') && (uName.includes('bank') || uName.includes('passbook'))) ||
-          (reqLower.includes('ration') && uName.includes('ration')) ||
-          (reqLower.includes('caste') && (uName.includes('caste') || uName.includes('ncl') || uName.includes('certificate')))
-        );
-      });
-
-      if (!matchedDoc) {
-        totalScore += 0; // NOT_UPLOADED
-      } else {
-        const isExpired = matchedDoc.expiryDate && new Date(matchedDoc.expiryDate) < now;
-        if (isExpired) {
-          totalScore += 0; // EXPIRED provides 0 readiness
-        } else if (matchedDoc.status === 'rejected') {
-          totalScore += 0; // REJECTED provides 0 readiness
-        } else if (matchedDoc.status === 'verified') {
-          totalScore += 1.0; // VERIFIED provides full readiness
-        } else if (matchedDoc.status === 'expiring_soon') {
-          totalScore += 0.8;
-        } else if (matchedDoc.status === 'under_review') {
-          totalScore += 0.5; // UNDER_REVIEW pending official verification
-        } else {
-          totalScore += 0.3; // UPLOADED pending review
-        }
-      }
-    });
-
-    return Math.round((totalScore / schemeRequiredDocs.length) * 100);
+  /** Share of a scheme's required proofs that are ready, weighted by verification state */
+  calculateSchemeDocumentReadiness(requiredDocs = [], userDocuments = []) {
+    if (!requiredDocs || requiredDocs.length === 0) return 100;
+    const total = requiredDocs.reduce((sum, name) => {
+      const match = findDocument(name, userDocuments);
+      return sum + (match ? READINESS[documentStatus(match)] || 0 : 0);
+    }, 0);
+    return Math.round((total / requiredDocs.length) * 100);
   },
 
-  // Detailed breakdown of requirements with authoritative statuses
-  getDetailedDocumentReadiness(schemeRequiredDocs = [], userDocuments = []) {
-    if (!schemeRequiredDocs || schemeRequiredDocs.length === 0) return { score: 100, items: [] };
-
-    const now = new Date();
-    const items = schemeRequiredDocs.map(reqDoc => {
-      const reqLower = reqDoc.toLowerCase();
-      const matchedDoc = (userDocuments || []).find(uDoc => {
-        const uName = (uDoc.name || '').toLowerCase();
-        return (
-          uName.includes(reqLower) || reqLower.includes(uName) ||
-          (reqLower.includes('aadhaar') && uName.includes('aadhaar')) ||
-          (reqLower.includes('income') && uName.includes('income')) ||
-          (reqLower.includes('land') && (uName.includes('land') || uName.includes('7/12') || uName.includes('ror'))) ||
-          (reqLower.includes('bank') && (uName.includes('bank') || uName.includes('passbook'))) ||
-          (reqLower.includes('ration') && uName.includes('ration')) ||
-          (reqLower.includes('caste') && (uName.includes('caste') || uName.includes('ncl') || uName.includes('certificate')))
-        );
-      });
-
-      if (!matchedDoc) {
-        return { requirement: reqDoc, status: 'NOT_UPLOADED', doc: null, isReady: false };
-      }
-
-      const isExpired = matchedDoc.expiryDate && new Date(matchedDoc.expiryDate) < now;
-      if (isExpired) {
-        return { requirement: reqDoc, status: 'EXPIRED', doc: matchedDoc, isReady: false };
-      }
-      if (matchedDoc.status === 'rejected') {
-        return { requirement: reqDoc, status: 'REJECTED', doc: matchedDoc, isReady: false };
-      }
-      if (matchedDoc.status === 'verified') {
-        return { requirement: reqDoc, status: 'VERIFIED', doc: matchedDoc, isReady: true };
-      }
-      if (matchedDoc.status === 'under_review') {
-        return { requirement: reqDoc, status: 'UNDER_REVIEW', doc: matchedDoc, isReady: false };
-      }
-
-      return { requirement: reqDoc, status: 'UPLOADED', doc: matchedDoc, isReady: false };
+  getDetailedDocumentReadiness(requiredDocs = [], userDocuments = []) {
+    const items = (requiredDocs || []).map(requirement => {
+      const doc = findDocument(requirement, userDocuments);
+      const status = doc ? documentStatus(doc).toUpperCase() : 'NOT_UPLOADED';
+      return { requirement, status, doc, isReady: ['VERIFIED', 'EXPIRING_SOON'].includes(status) };
     });
-
-    const score = this.calculateSchemeDocumentReadiness(schemeRequiredDocs, userDocuments);
-    return { score, items };
+    return { score: this.calculateSchemeDocumentReadiness(requiredDocs, userDocuments), items };
   }
 };
 

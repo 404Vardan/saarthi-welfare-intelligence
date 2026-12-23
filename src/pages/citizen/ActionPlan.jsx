@@ -1,108 +1,59 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
+import { CheckCircle2 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
-import { CheckCircle2, Clock, AlertCircle, FileText, ArrowRight, ShieldCheck } from 'lucide-react';
+import { applicationStatus, expiringDocuments, expiryText, isOpenApplication, missingDocuments, schemesToApplyFor } from '../../utils/citizenStatus';
+
+function Stage({ number, title, color, done, rows }) {
+  return (
+    <section className="card" style={{ borderLeft: `4px solid ${color}` }}>
+      <h2 className="section-title">{number}. {title}</h2>
+      <div className="stack">
+        {rows.map(r => (
+          <div key={r.key} className="list-row">
+            <div><strong>{r.title}</strong><div className="muted">{r.text}</div></div>
+            <Link to={r.to} className="btn btn-secondary btn-sm">{r.link}</Link>
+          </div>
+        ))}
+        {rows.length === 0 && <p style={{ display: 'flex', gap: '8px', alignItems: 'center' }}><CheckCircle2 size={18} color="var(--ledger-green)" /> {done}</p>}
+      </div>
+    </section>
+  );
+}
 
 export default function CitizenActionPlan() {
-  const { profile, documents, applications, evaluations } = useAuth();
-
-  const missingDocs = documents.filter(d => d.status === 'pending');
-  const eligibleSchemes = evaluations.filter(e => e.status === 'eligible');
+  const { documents, applications, evaluations } = useAuth();
+  const hasMatches = evaluations.some(e => e.status === 'eligible');
+  const toApply = schemesToApplyFor(evaluations, applications);
 
   return (
     <div>
       <header className="page-header">
         <div>
-          <h1 className="page-title">Personalized Action Plan</h1>
-          <p className="page-description">
-            Prioritized sequence of steps to unlock, prepare, and claim your verified entitlements.
-          </p>
+          <h1 className="page-title">Action Plan</h1>
+          <p className="page-description">What to prepare, apply for and follow up on, in order.</p>
         </div>
       </header>
 
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-6)' }}>
-        {/* Stage 1: Today / Urgent */}
-        <div className="card" style={{ borderLeft: '4px solid var(--seal-vermillion)' }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1rem' }}>
-            <span style={{ fontSize: '11px', fontFamily: 'var(--font-mono)', color: 'var(--seal-vermillion)', fontWeight: 700, textTransform: 'uppercase' }}>
-              Stage 1 // Action Required
-            </span>
-            <span className="badge badge-nearly">High Priority</span>
-          </div>
-
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-            {missingDocs.length > 0 ? (
-              missingDocs.map(doc => (
-                <div key={doc.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '12px', background: 'var(--paper)', borderRadius: '4px', border: '1px solid var(--border)' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                    <AlertCircle size={18} color="var(--seal-vermillion)" />
-                    <div>
-                      <div style={{ fontWeight: 600, color: 'var(--ink-navy)' }}>Upload {doc.name}</div>
-                      <div style={{ fontSize: '0.8rem', color: 'var(--slate)' }}>Required to complete readiness for top eligible entitlements.</div>
-                    </div>
-                  </div>
-                  <Link to="/citizen/documents" className="btn btn-primary btn-sm">
-                    Upload Proof →
-                  </Link>
-                </div>
-              ))
-            ) : (
-              <div style={{ display: 'flex', alignItems: 'center', gap: '8px', color: 'var(--ledger-green)', fontWeight: 600 }}>
-                <CheckCircle2 size={18} /> All primary document proofs are verified in your Locker!
-              </div>
-            )}
-          </div>
-        </div>
-
-        {/* Stage 2: Applications to Submit */}
-        <div className="card" style={{ borderLeft: '4px solid var(--brass-gold)' }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1rem' }}>
-            <span style={{ fontSize: '11px', fontFamily: 'var(--font-mono)', color: 'var(--brass-gold)', fontWeight: 700, textTransform: 'uppercase' }}>
-              Stage 2 // Submit Matched Entitlements
-            </span>
-            <span className="badge badge-eligible">{eligibleSchemes.length} Matched</span>
-          </div>
-
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-            {eligibleSchemes.slice(0, 3).map(scheme => (
-              <div key={scheme.schemeId} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '12px', background: 'var(--paper)', borderRadius: '4px', border: '1px solid var(--border)' }}>
-                <div>
-                  <div style={{ fontWeight: 600, color: 'var(--ink-navy)' }}>{scheme.schemeName}</div>
-                  <div style={{ fontSize: '0.8rem', color: 'var(--slate)' }}>{scheme.benefit} · 100% Rule Match</div>
-                </div>
-                <Link to={`/citizen/scheme/${scheme.schemeId}`} className="btn btn-secondary btn-sm">
-                  View Scheme Hub →
-                </Link>
-              </div>
-            ))}
-          </div>
-        </div>
-
-        {/* Stage 3: Active Application Milestones */}
-        <div className="card" style={{ borderLeft: '4px solid var(--ledger-green)' }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1rem' }}>
-            <span style={{ fontSize: '11px', fontFamily: 'var(--font-mono)', color: 'var(--ledger-green)', fontWeight: 700, textTransform: 'uppercase' }}>
-              Stage 3 // Track Active Applications
-            </span>
-            <span className="badge badge-eligible">{applications.length} In Progress</span>
-          </div>
-
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-            {applications.map(app => (
-              <div key={app.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '12px', background: 'var(--paper)', borderRadius: '4px', border: '1px solid var(--border)' }}>
-                <div>
-                  <div style={{ fontWeight: 600, color: 'var(--ink-navy)' }}>{app.schemeName}</div>
-                  <div style={{ fontSize: '0.8rem', color: 'var(--slate)', fontFamily: 'var(--font-mono)' }}>
-                    Ref: <strong>{app.refNumber}</strong> · Status: {app.status}
-                  </div>
-                </div>
-                <Link to="/citizen/applications" className="btn btn-secondary btn-sm">
-                  View Milestone Timeline →
-                </Link>
-              </div>
-            ))}
-          </div>
-        </div>
+      <div className="stack">
+        <Stage
+          number={1} title="Get your documents ready" color="var(--seal-vermillion)"
+          done={hasMatches ? 'Your vault has a document for every proof your schemes ask for.' : 'Nothing to prepare until a scheme matches your profile.'}
+          rows={[
+            ...expiringDocuments(documents).map(d => ({ key: d.id, title: `Renew ${d.name}`, text: `It ${expiryText(d)}.`, to: '/citizen/documents', link: 'Replace' })),
+            ...missingDocuments(evaluations).slice(0, 6).map(d => ({ key: d.name, title: `Add ${d.name}`, text: `Needed for ${d.schemes.slice(0, 2).join(', ')}${d.schemes.length > 2 ? ` and ${d.schemes.length - 2} more` : ''}.`, to: '/citizen/documents', link: 'Upload' }))
+          ]}
+        />
+        <Stage
+          number={2} title="Apply" color="var(--brass-gold)"
+          done={hasMatches ? 'You have applied for or already receive every matching scheme.' : 'No scheme matches yet. Complete your Welfare Passport to check more.'}
+          rows={toApply.slice(0, 5).map(e => ({ key: e.schemeId, title: e.schemeName, text: e.benefit, to: `/citizen/scheme/${e.schemeId}`, link: 'Open scheme' }))}
+        />
+        {toApply.length > 5 && <Link to="/citizen/recommendations" style={{ textDecoration: 'underline' }}>See all {toApply.length} schemes you can apply for</Link>}
+        <Stage
+          number={3} title="Follow up" color="var(--ledger-green)" done="No applications in progress."
+          rows={applications.filter(isOpenApplication).map(a => ({ key: a.id, title: a.schemeName, text: `${applicationStatus(a.status).label}. Reference ${a.refNumber}`, to: '/citizen/applications', link: 'Track' }))}
+        />
       </div>
     </div>
   );

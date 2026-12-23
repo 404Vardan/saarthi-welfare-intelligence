@@ -1,64 +1,139 @@
-// Google Gemini Integration for "Ask Saarthi" Welfare Assistant
-import { supabase } from './supabaseClient';
+import { supabase } from './supabaseClient.js';
+import { isDemoSession } from '../utils/session.js';
+
+const REPLIES = {
+  en: {
+    docsReady: (n, names) => `Your vault holds a document for every proof these schemes ask for: ${names}. ${n} of them are verified; an official still has to confirm the rest.`,
+    docsMissing: (scheme, names) => `For ${scheme} you still need: ${names}. You can add them in the Document Vault.`,
+    noMatches: 'No scheme matches your profile yet. Complete your Welfare Passport so more rules can be checked.',
+    eligible: (scheme, reasons, benefit) => `Your profile meets the rules Saarthi checks for ${scheme}. ${reasons} Benefit: ${benefit}. The department makes the final decision.`,
+    notEligible: (scheme, reasons) => `Your profile does not meet the rules for ${scheme}. ${reasons}`,
+    unknown: (scheme, fields) => `Saarthi cannot decide on ${scheme} yet. It needs these answers from your Welfare Passport: ${fields}.`,
+    informational: scheme => `Saarthi has no machine-checkable rules for ${scheme}, so please confirm your eligibility on its official page.`,
+    summary: (n, names) => `Your profile meets the rules of ${n} schemes, including ${names}. Open Recommendations to see the reason for each one.`,
+    confirm: conditions => ` You still need to confirm: ${conditions}.`,
+    met: 'Met', notMet: 'Not met'
+  },
+  hi: {
+    docsReady: (n, names) => `इन योजनाओं के लिए मांगे गए सभी दस्तावेज़ आपके लॉकर में हैं: ${names}। इनमें से ${n} सत्यापित हैं; बाकी की पुष्टि अधिकारी करेंगे।`,
+    docsMissing: (scheme, names) => `${scheme} के लिए अभी ये दस्तावेज़ चाहिए: ${names}। इन्हें दस्तावेज़ लॉकर में जोड़ें।`,
+    noMatches: 'अभी कोई योजना आपकी प्रोफ़ाइल से मेल नहीं खाती। अधिक नियम जाँचने के लिए अपना वेलफेयर पासपोर्ट पूरा करें।',
+    eligible: (scheme, reasons, benefit) => `आपकी प्रोफ़ाइल ${scheme} के जाँचे गए नियम पूरे करती है। ${reasons} लाभ: ${benefit}। अंतिम निर्णय विभाग का होगा।`,
+    notEligible: (scheme, reasons) => `आपकी प्रोफ़ाइल ${scheme} के नियम पूरे नहीं करती। ${reasons}`,
+    unknown: (scheme, fields) => `${scheme} पर अभी निर्णय नहीं हो सकता। वेलफेयर पासपोर्ट में यह जानकारी दें: ${fields}।`,
+    informational: scheme => `${scheme} के नियम यहाँ जाँचे नहीं जा सकते। कृपया आधिकारिक पेज पर पात्रता देखें।`,
+    summary: (n, names) => `आपकी प्रोफ़ाइल ${n} योजनाओं के नियम पूरे करती है, जैसे ${names}। हर योजना का कारण सिफ़ारिशें पेज पर देखें।`,
+    confirm: conditions => ` इसकी पुष्टि करें: ${conditions}।`,
+    met: 'पूरा', notMet: 'पूरा नहीं'
+  },
+  gu: {
+    docsReady: (n, names) => `આ યોજનાઓ માટે જરૂરી બધા દસ્તાવેજો તમારા લૉકરમાં છે: ${names}. તેમાંથી ${n} ચકાસાયેલ છે; બાકીની પુષ્ટિ અધિકારી કરશે.`,
+    docsMissing: (scheme, names) => `${scheme} માટે હજુ આ દસ્તાવેજો જોઈએ: ${names}. તેમને દસ્તાવેજ લૉકરમાં ઉમેરો.`,
+    noMatches: 'હજુ કોઈ યોજના તમારી પ્રોફાઇલ સાથે મેળ ખાતી નથી. વધુ નિયમો ચકાસવા તમારો વેલફેર પાસપોર્ટ પૂરો કરો.',
+    eligible: (scheme, reasons, benefit) => `તમારી પ્રોફાઇલ ${scheme} ના ચકાસાયેલ નિયમો પૂરા કરે છે. ${reasons} લાભ: ${benefit}. અંતિમ નિર્ણય વિભાગ લેશે.`,
+    notEligible: (scheme, reasons) => `તમારી પ્રોફાઇલ ${scheme} ના નિયમો પૂરા કરતી નથી. ${reasons}`,
+    unknown: (scheme, fields) => `${scheme} વિશે હજુ નિર્ણય થઈ શકતો નથી. વેલફેર પાસપોર્ટમાં આ માહિતી આપો: ${fields}.`,
+    informational: scheme => `${scheme} ના નિયમો અહીં ચકાસી શકાતા નથી. કૃપા કરીને સત્તાવાર પેજ પર પાત્રતા જુઓ.`,
+    summary: (n, names) => `તમારી પ્રોફાઇલ ${n} યોજનાઓના નિયમો પૂરા કરે છે, જેમ કે ${names}. દરેકનું કારણ ભલામણો પેજ પર જુઓ.`,
+    confirm: conditions => ` આની પુષ્ટિ કરો: ${conditions}.`,
+    met: 'પૂરું', notMet: 'પૂરું નથી'
+  }
+};
+
+const ALIASES = {
+  'PM-KISAN': ['kisan samman', 'pm kisan', 'किसान सम्मान', 'पीएम किसान', 'કિસાન સન્માન'],
+  'PMJAY': ['ayushman', 'pm jay', 'pmjay', 'आयुष्मान', 'આયુષ્માન'],
+  'AB-PMJAY': ['ayushman', 'pm jay', 'pmjay', 'आयुष्मान', 'આયુષ્માન']
+};
+
+const simplify = v => String(v || '').toLowerCase().replace(/[^\p{L}\p{M}\p{N}]+/gu, ' ').trim();
+
+/** The scheme a question names, by code, short name or full name; the longest mention wins. */
+export function findMentionedScheme(question, evaluations = []) {
+  const q = ` ${simplify(question)} `;
+  let best = null;
+  evaluations.forEach(e => {
+    [e.schemeCode, e.schemeShortName, e.schemeName, ...(ALIASES[e.schemeCode] || [])].map(simplify).filter(n => n.length > 2).forEach(name => {
+      if (q.includes(` ${name} `) && name.length > (best?.length || 0)) best = { evaluation: e, length: name.length };
+    });
+  });
+  return best?.evaluation || null;
+}
+
+/** Answers from the citizen's own evaluation, without any AI. */
+export function answerFromRules(question, evaluations = [], lang = 'en') {
+  const text = REPLIES[lang] || REPLIES.en;
+  const eligible = evaluations.filter(e => e.status === 'eligible');
+  const scheme = findMentionedScheme(question, evaluations);
+  const q = question.toLowerCase();
+
+  if (/document|missing|proof|certificate|paper|दस्तावेज|प्रमाण|દસ્તાવેજ|પુરાવા/.test(q)) {
+    const targets = scheme ? [scheme] : eligible.slice(0, 3);
+    if (targets.length === 0) return text.noMatches;
+    const withGaps = targets.find(e => (e.documents || []).some(d => !d.available));
+    if (withGaps) return text.docsMissing(withGaps.schemeName, withGaps.documents.filter(d => !d.available).map(d => d.name).join(', '));
+    const docs = [...new Map(targets.flatMap(e => e.documents || []).map(d => [d.name, d])).values()];
+    return text.docsReady(docs.filter(d => d.verified).length, docs.map(d => d.name).join(', '));
+  }
+
+  if (scheme) {
+    const reasons = status => (scheme.ruleBreakdown || []).filter(r => r.status === status).slice(0, 3)
+      .map(r => `${status === 'passed' ? text.met : text.notMet}: ${r.rule} (${r.citizenValue}).`).join(' ');
+    if (scheme.status === 'eligible' || scheme.status === 'partially_verified') {
+      const open = scheme.status === 'partially_verified' ? scheme.unencodedConditions || [] : [];
+      return text.eligible(scheme.schemeName, reasons('passed'), scheme.benefit) + (open.length ? text.confirm(open.join('; ')) : '');
+    }
+    if (scheme.status === 'insufficient_data') {
+      return text.unknown(scheme.schemeName, (scheme.ruleBreakdown || []).filter(r => r.isMissingData).map(r => r.rule).join(', '));
+    }
+    if (scheme.status === 'informational_only') return text.informational(scheme.schemeName);
+    return text.notEligible(scheme.schemeName, reasons('failed'));
+  }
+
+  if (eligible.length === 0) return text.noMatches;
+  return text.summary(eligible.length, eligible.slice(0, 3).map(e => e.schemeName).join(', '));
+}
+
+const languageOf = (question, lang) => {
+  if (/[\u0A80-\u0AFF]/.test(question)) return 'gu';
+  if (/[\u0900-\u097F]/.test(question)) return lang === 'mr' ? 'mr' : 'hi';
+  return lang;
+};
 
 export const GeminiAPI = {
-  async generateWelfareGuidance(userQuery, citizenProfile, matchedSchemes = [], missingDocs = [], lang = 'en') {
-    try {
-      const { data, error } = await supabase.functions.invoke('ask-saarthi', {
-        body: {
-          query: userQuery,
-          citizenContext: citizenProfile,
-          matchedSchemes,
-          missingDocs,
-          language: lang
-        }
-      });
-
-      if (!error && data && !data.fallback && data.response) {
-        return data.response;
+  /** Resolves with { text, source: 'ai' | 'rules' }; never rejects. */
+  async ask(question, { profile, evaluations = [], lang = 'en' }) {
+    const language = languageOf(question, lang);
+    // Demo sessions have no account the assistant service could accept
+    if (!isDemoSession()) {
+      try {
+        const scheme = findMentionedScheme(question, evaluations);
+        const relevant = [scheme, ...evaluations.filter(e => e.status === 'eligible' && e !== scheme).slice(0, 8)].filter(Boolean);
+        const { data, error } = await supabase.functions.invoke('ask-saarthi', {
+          body: {
+            query: question,
+            language,
+            eligibleCount: evaluations.filter(e => e.status === 'eligible').length,
+            // Only what an answer needs: no name, contact or document numbers
+            citizenContext: {
+              state: profile?.state, district: profile?.district, occupation: profile?.occupation,
+              income_annual: profile?.income_annual, land_ownership: profile?.land_ownership
+            },
+            schemes: relevant.map(e => ({
+              name: e.schemeName, code: e.schemeCode, status: e.status, benefit: e.benefit,
+              failedRules: (e.ruleBreakdown || []).filter(r => r.status === 'failed').map(r => `${r.rule}: has ${r.citizenValue}, needs ${r.requiredValue}`),
+              unknownRules: (e.ruleBreakdown || []).filter(r => r.isMissingData).map(r => r.rule),
+              missingDocuments: (e.documents || []).filter(d => !d.available).map(d => d.name)
+            }))
+          }
+        });
+        if (!error && data?.response) return { text: data.response, source: 'ai' };
+        if (error) console.warn('[Saarthi] Assistant service:', error.message);
+      } catch (err) {
+        console.warn('[Saarthi] Assistant service:', err.message);
       }
-      if (error) {
-        console.warn('Edge function returned an error:', error);
-      }
-    } catch (err) {
-      console.warn('Failed to invoke ask-saarthi edge function, using verified fallback rules:', err);
     }
-
-    // Grounded deterministic response fallback with multilingual support
-    const q = userQuery.toLowerCase();
-    const citizenName = citizenProfile?.full_name?.split(' ')[0] || 'Citizen';
-    const topScheme = matchedSchemes[0]?.schemeName || matchedSchemes[0]?.name || 'PM-KISAN';
-    const isHindi = lang === 'hi' || /[\u0900-\u097F]/.test(userQuery);
-    const isGujarati = lang === 'gu' || /[\u0A80-\u0AFF]/.test(userQuery);
-
-    if (q.includes('document') || q.includes('missing') || q.includes('proof') || q.includes('दस्तावेज़') || q.includes('દસ્તાવેજ')) {
-      if (missingDocs.length > 0) {
-        if (isHindi) return `आपकी योजनाओं के अनुसार आपको ${missingDocs[0].name} अपलोड करना होगा। आधार, बैंक पासबुक और राशन कार्ड आपके लॉकर में पहले से सत्यापित हैं।`;
-        if (isGujarati) return `તમારી યોજનાઓ માટે તમારે ${missingDocs[0].name} અપલોડ કરવાની જરૂર છે. આધાર કાર્ડ અને બેંક પાસબુક પહેલાથી ચકાસાયેલ છે.`;
-        return `Based on your matched programmes, you currently need to upload an ${missingDocs[0].name}. Your Aadhaar, Bank Passbook, and Ration Card are already verified in your Document Locker.`;
-      }
-      if (isHindi) return 'शानदार! आपके सभी आवश्यक दस्तावेज़ लॉकर में सत्यापित हैं। आपकी आवेदन तैयारी 100% है।';
-      if (isGujarati) return 'ખૂબ સરસ! તમારા બધા જરૂરી દસ્તાવેજો લૉકરમાં ચકાસાયેલ છે. તમારી અરજી તૈયારી 100% છે.';
-      return 'Great news! All required document proofs are verified in your Document Locker. Your application readiness score is 100%.';
-    }
-
-    if (q.includes('pm-kisan') || q.includes('kisan') || q.includes('farmer') || q.includes('किसान') || q.includes('ખેડૂત')) {
-      const incomeStr = citizenProfile?.income_annual ? citizenProfile.income_annual.toLocaleString('en-IN') : '2,50,000';
-      const stateStr = citizenProfile?.state || 'Gujarat';
-      if (isHindi) return `आप PM-KISAN (सम्मान निधि) के लिए सत्यापित रूप से पात्र हैं क्योंकि आपकी वार्षिक आय ₹${incomeStr} सीमा के भीतर है और आपके पास ${stateStr} में कृषि भूमि है। इसमें प्रति वर्ष ₹6,000 DBT द्वारा सीधे आपके बैंक खाते में 3 किस्तों में मिलते हैं।`;
-      if (isGujarati) return `તમે PM-KISAN (સન્માન નિધિ) માટે યોગ્ય છો કારણ કે તમારી વાર્ષિક આવક ₹${incomeStr} મર્યાદામાં છે અને તમારી પાસે ${stateStr}માં ખેતીની જમીન છે. તમને વાર્ષિક ₹6,000 સીધા DBT દ્વારા 3 હપ્તામાં મળે છે.`;
-      return `You are verified eligible for PM-KISAN (Samman Nidhi) because your annual income of ₹${incomeStr} is within the gazette threshold and you hold verified agricultural land in ${stateStr}. You receive ₹6,000 annually in 3 direct DBT installments.`;
-    }
-
-    if (q.includes('why') || q.includes('qualify') || q.includes('eligible') || q.includes('पात्र') || q.includes('લાયક')) {
-      if (isHindi) return `हमारे नियम इंजन ने आपकी जनसांख्यिकीय जानकारी (${citizenProfile?.occupation || 'नागरिक'}, राज्य: ${citizenProfile?.state || 'भारत'}) के आधार पर ${matchedSchemes.length} योजनाओं की पुष्टि की है। पूर्ण विवरण आप योजना पृष्ठ पर देख सकते हैं।`;
-      if (isGujarati) return `અમારા નિયમ એન્જિને તમારી વિગતોના આધારે ${matchedSchemes.length} યોજનાઓ માટે તમારી યોગ્યતા ચકાસી છે. સંપૂર્ણ વિગતો તમે યોજના પેજ પર જોઈ શકો છો.`;
-      return `Our deterministic rule engine verified ${matchedSchemes.length} schemes for you based on your verified demographic attributes (${citizenProfile?.occupation} in ${citizenProfile?.state}, income under ceiling). You can inspect the complete boolean decision breakdown on any Scheme Detail page.`;
-    }
-
-    if (isHindi) return `नमस्ते ${citizenName}! आप ${matchedSchemes.length} सत्यापित सरकारी कल्याण योजनाओं (जैसे ${topScheme}) के लिए पात्र हैं। मैं आपकी आवेदन प्रक्रिया में क्या सहायता कर सकता हूँ?`;
-    if (isGujarati) return `નમસ્તે ${citizenName}! તમે ${matchedSchemes.length} માન્ય સરકારી કલ્યાણકારી યોજનાઓ (જેમ કે ${topScheme}) માટે યોગ્ય છો. હું આપને કેવી રીતે મદદ કરી શકું?`;
-    return `Namaste ${citizenName}! You are matched for ${matchedSchemes.length} verified government welfare schemes including ${topScheme}. How can I assist you with your application today?`;
+    return { text: answerFromRules(question, evaluations, language), source: 'rules' };
   }
 };
 

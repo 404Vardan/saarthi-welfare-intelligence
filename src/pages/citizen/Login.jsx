@@ -1,5 +1,6 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate, useLocation, Link } from 'react-router-dom';
+import { CheckCircle2 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 
 export default function CitizenLogin() {
@@ -14,7 +15,9 @@ export default function CitizenLogin() {
     STATUTORY_TEST_PERSONAS,
     user,
     role,
-    loading: authLoading
+    loading: authLoading,
+    passwordRecovery,
+    completePasswordReset
   } = useAuth();
 
   const [activeTab, setActiveTab] = useState('signin');
@@ -28,18 +31,16 @@ export default function CitizenLogin() {
   const [successMsg, setSuccessMsg] = useState('');
   const [showForgotPassword, setShowForgotPassword] = useState(false);
 
-  const redirectPath = location.state?.from?.pathname || '/citizen/dashboard';
+  const requested = location.state?.from;
+  const redirectPath = requested?.pathname?.startsWith('/citizen/') ? `${requested.pathname}${requested.search || ''}` : '/citizen/dashboard';
+  const nextPath = useRef(null);
 
   const handleSelectPersona = async (personaKey) => {
     setPersonaLoadingKey(personaKey);
     setErrorMsg('');
     try {
       const res = await activateDemoPersona(personaKey);
-      if (res.success) {
-        navigate('/citizen/recommendations', { replace: true });
-      } else {
-        setErrorMsg(res.error || 'Failed to activate demo persona.');
-      }
+      if (!res.success) setErrorMsg(res.error || 'The demo persona could not be opened.');
     } catch (err) {
       setErrorMsg(err.message || 'Error loading persona');
     } finally {
@@ -47,12 +48,22 @@ export default function CitizenLogin() {
     }
   };
 
-  // Auto-redirect if already authenticated as citizen
+  // The single place that leaves this page once someone is signed in
   useEffect(() => {
-    if (!authLoading && user && (role === 'citizen' || role === 'admin')) {
-      navigate(redirectPath, { replace: true });
-    }
-  }, [authLoading, user, role, navigate, redirectPath]);
+    if (authLoading || !user || passwordRecovery) return;
+    const home = { admin: '/operations/dashboard', government: '/government/dashboard' }[role];
+    navigate(home || nextPath.current || redirectPath, { replace: true });
+  }, [authLoading, user, role, passwordRecovery, navigate, redirectPath]);
+
+  const handleNewPassword = async (e) => {
+    e.preventDefault();
+    if (password.length < 6) return setErrorMsg('Password must be at least 6 characters.');
+    setLoading(true);
+    setErrorMsg('');
+    const res = await completePasswordReset(password);
+    setLoading(false);
+    if (!res.success) setErrorMsg(res.error);
+  };
 
   const handleGoogleSignIn = async () => {
     setOauthLoading(true);
@@ -60,7 +71,7 @@ export default function CitizenLogin() {
     const res = await signInWithGoogle(redirectPath);
     if (!res.success) {
       setOauthLoading(false);
-      setErrorMsg(res.error || 'Failed to initialize Google login. Please verify Supabase OAuth setup.');
+      setErrorMsg(res.error || 'Google sign-in could not be started.');
     }
   };
 
@@ -74,11 +85,7 @@ export default function CitizenLogin() {
     setErrorMsg('');
     const res = await signIn(email.trim(), password);
     setLoading(false);
-    if (res.success) {
-      navigate(redirectPath, { replace: true });
-    } else {
-      setErrorMsg(res.error || 'Authentication failed. Please check your credentials.');
-    }
+    if (!res.success) setErrorMsg(res.error || 'Sign-in failed. Check your email and password.');
   };
 
   const handleSignUp = async (e) => {
@@ -98,12 +105,16 @@ export default function CitizenLogin() {
     setLoading(true);
     setErrorMsg('');
     setSuccessMsg('');
+    nextPath.current = '/citizen/onboarding';
     const res = await signUp(email.trim(), password, fullName.trim());
     setLoading(false);
-    if (res.success) {
-      navigate(redirectPath, { replace: true });
-    } else {
-      setErrorMsg(res.error || 'Failed to create account.');
+    if (!res.success) {
+      nextPath.current = null;
+      setErrorMsg(res.error || 'The account could not be created.');
+    } else if (res.needsEmailVerification) {
+      setActiveTab('signin');
+      setPassword('');
+      setSuccessMsg('Account created. Open the link we emailed you, then sign in.');
     }
   };
 
@@ -127,14 +138,9 @@ export default function CitizenLogin() {
 
   // Standalone full-page layout with branded side panel
   return (
-    <div style={{
-      minHeight: '100vh',
-      display: 'grid',
-      gridTemplateColumns: '1fr 1fr',
-      background: 'var(--paper)'
-    }}>
+    <div className="login-split login-light">
       {/* LEFT: Branding Panel */}
-      <div style={{
+      <div className="login-brand" style={{
         background: 'linear-gradient(160deg, #0B1F3A 0%, #1A3254 60%, #C1442D 100%)',
         display: 'flex',
         flexDirection: 'column',
@@ -162,19 +168,16 @@ export default function CitizenLogin() {
             Saarthi
           </div>
           <div style={{ fontSize: '1.15rem', opacity: 0.85, marginBottom: '3rem', lineHeight: 1.4 }}>
-            AI-powered welfare intelligence<br />for 1.4 billion Indians
+            Find the government schemes<br />you qualify for, and why
           </div>
           <ul style={{ listStyle: 'none', padding: 0, textAlign: 'left', display: 'flex', flexDirection: 'column', gap: '1rem' }}>
             {[
-              ['🧠', 'Smart eligibility matching across 2,000+ schemes'],
-              ['🛂', 'One profile — your Welfare Passport'],
-              ['📄', 'Document readiness checks before you apply'],
-              ['⚖️', 'Transparent, rule-based decisions'],
-              ['🤖', 'AI assistant for welfare guidance']
-            ].map(([icon, text], i) => (
-              <li key={i} style={{ display: 'flex', alignItems: 'center', gap: '12px', fontSize: '0.95rem', opacity: 0.8 }}>
-                <span style={{ fontSize: '1.2rem' }}>{icon}</span> {text}
-              </li>
+              'Central and state schemes checked against your profile',
+              'A clear reason for every result',
+              'Your documents matched to each scheme',
+              'Answers in English, Hindi and Gujarati'
+            ].map(text => (
+              <li key={text} style={{ display: 'flex', alignItems: 'center', gap: '12px', fontSize: '0.95rem' }}><CheckCircle2 size={18} color="#E2C275" /> {text}</li>
             ))}
           </ul>
         </div>
@@ -199,8 +202,17 @@ export default function CitizenLogin() {
             </p>
           </div>
 
-          {/* Forgot Password View */}
-          {showForgotPassword ? (
+          {passwordRecovery ? (
+            <form onSubmit={handleNewPassword}>
+              <h2 className="section-title">Set a new password</h2>
+              {errorMsg && <div className="error-note" role="alert">{errorMsg}</div>}
+              <div className="form-group">
+                <label className="form-label" htmlFor="login-new-password">New password</label>
+                <input id="login-new-password" type="password" className="form-input" autoComplete="new-password" minLength={6} required value={password} onChange={e => setPassword(e.target.value)} />
+              </div>
+              <button type="submit" className="btn btn-primary" disabled={loading} style={{ width: '100%' }}>{loading ? 'Saving…' : 'Save password'}</button>
+            </form>
+          ) : showForgotPassword ? (
             <>
               <h3 style={{ fontFamily: 'var(--font-display)', color: 'var(--ink-navy)', margin: '0 0 0.5rem 0' }}>
                 Reset Password
@@ -210,20 +222,17 @@ export default function CitizenLogin() {
               </p>
 
               {errorMsg && (
-                <div style={{ background: 'rgba(193,68,45,0.1)', color: 'var(--seal-vermillion)', padding: '10px', borderRadius: '4px', fontSize: '0.85rem', marginBottom: '1rem', border: '1px solid rgba(193,68,45,0.3)' }}>
-                  ⚠️ {errorMsg}
-                </div>
+                <div className="error-note" role="alert">{errorMsg}</div>
               )}
               {successMsg && (
-                <div style={{ background: 'rgba(34,139,34,0.1)', color: '#228B22', padding: '10px', borderRadius: '4px', fontSize: '0.85rem', marginBottom: '1rem', border: '1px solid rgba(34,139,34,0.3)' }}>
-                  ✓ {successMsg}
-                </div>
+                <div className="success-note" role="status">{successMsg}</div>
               )}
 
               <form onSubmit={handleForgotPassword}>
                 <div className="form-group">
-                  <label className="form-label">Email Address</label>
+                  <label className="form-label" htmlFor="login-1">Email Address</label>
                   <input
+                    id="login-1"
                     type="email"
                     className="form-input"
                     placeholder="your.email@example.com"
@@ -295,15 +304,11 @@ export default function CitizenLogin() {
               </div>
 
               {successMsg && (
-                <div style={{ background: 'rgba(34,139,34,0.1)', color: '#228B22', padding: '10px', borderRadius: '4px', fontSize: '0.85rem', marginBottom: '1rem', border: '1px solid rgba(34,139,34,0.3)' }}>
-                  ✓ {successMsg}
-                </div>
+                <div className="success-note" role="status">{successMsg}</div>
               )}
 
               {errorMsg && (
-                <div style={{ background: 'rgba(193,68,45,0.1)', color: 'var(--seal-vermillion)', padding: '10px', borderRadius: '4px', fontSize: '0.85rem', marginBottom: '1rem', border: '1px solid rgba(193,68,45,0.3)' }}>
-                  ⚠️ {errorMsg}
-                </div>
+                <div className="error-note" role="alert">{errorMsg}</div>
               )}
 
               {/* Google OAuth Button */}
@@ -353,8 +358,9 @@ export default function CitizenLogin() {
               {activeTab === 'signin' ? (
                 <form onSubmit={handleSignIn}>
                   <div className="form-group">
-                    <label className="form-label">Email Address</label>
+                    <label className="form-label" htmlFor="login-2">Email Address</label>
                     <input
+                      id="login-2"
                       type="email"
                       className="form-input"
                       placeholder="your.email@example.com"
@@ -365,8 +371,9 @@ export default function CitizenLogin() {
                   </div>
 
                   <div className="form-group">
-                    <label className="form-label">Password</label>
+                    <label className="form-label" htmlFor="login-3">Password</label>
                     <input
+                      id="login-3"
                       type="password"
                       className="form-input"
                       placeholder="Enter your password"
@@ -398,8 +405,9 @@ export default function CitizenLogin() {
               ) : (
                 <form onSubmit={handleSignUp}>
                   <div className="form-group">
-                    <label className="form-label">Full Name</label>
+                    <label className="form-label" htmlFor="login-4">Full Name</label>
                     <input
+                      id="login-4"
                       type="text"
                       className="form-input"
                       placeholder="e.g. Ramesh Kumar Yadav"
@@ -410,8 +418,9 @@ export default function CitizenLogin() {
                   </div>
 
                   <div className="form-group">
-                    <label className="form-label">Email Address</label>
+                    <label className="form-label" htmlFor="login-5">Email Address</label>
                     <input
+                      id="login-5"
                       type="email"
                       className="form-input"
                       placeholder="your.email@example.com"
@@ -422,8 +431,9 @@ export default function CitizenLogin() {
                   </div>
 
                   <div className="form-group">
-                    <label className="form-label">Create Password</label>
+                    <label className="form-label" htmlFor="login-6">Create Password</label>
                     <input
+                      id="login-6"
                       type="password"
                       className="form-input"
                       placeholder="Minimum 6 characters"
@@ -458,14 +468,11 @@ export default function CitizenLogin() {
             }}>
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '8px' }}>
                 <span style={{ fontSize: '0.82rem', fontWeight: 700, color: 'var(--ink-navy)', display: 'flex', alignItems: 'center', gap: '5px' }}>
-                  ⚡ Instant 1-Click Test Personas
-                </span>
-                <span style={{ fontSize: '0.68rem', background: 'var(--brass-gold)', color: 'white', padding: '2px 7px', borderRadius: '3px', fontWeight: 600, textTransform: 'uppercase' }}>
-                  Reviewer Quick-Fill
+                  Try a demo persona
                 </span>
               </div>
-              <p style={{ fontSize: '0.74rem', color: 'var(--slate)', margin: '0 0 10px 0', lineHeight: 1.4 }}>
-                Evaluate deterministic rules & decision traces across real personas without manual profile entry:
+              <p style={{ fontSize: '0.8rem', color: 'var(--slate)', margin: '0 0 10px 0', lineHeight: 1.4 }}>
+                Fictional people with filled-in profiles. No account needed.
               </p>
               <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
                 {Object.entries(STATUTORY_TEST_PERSONAS).map(([key, p]) => (
@@ -493,12 +500,12 @@ export default function CitizenLogin() {
                       <div style={{ fontSize: '0.82rem', fontWeight: 600, color: 'var(--ink-navy)' }}>
                         {p.name} <span style={{ fontSize: '0.72rem', color: 'var(--seal-vermillion)', fontWeight: 500 }}>· {p.badge}</span>
                       </div>
-                      <div style={{ fontSize: '0.68rem', color: 'var(--slate)', marginTop: '2px' }}>
+                      <div style={{ fontSize: '0.76rem', color: 'var(--slate)', marginTop: '2px' }}>
                         {p.tagline}
                       </div>
                     </div>
                     <span style={{ fontSize: '0.78rem', color: 'var(--brass-gold)', fontWeight: 700, whiteSpace: 'nowrap', marginLeft: '8px' }}>
-                      {personaLoadingKey === key ? 'Loading...' : 'Launch →'}
+                      {personaLoadingKey === key ? 'Opening…' : 'Open'}
                     </span>
                   </button>
                 ))}
@@ -508,7 +515,7 @@ export default function CitizenLogin() {
 
           {/* Hint */}
           <p style={{ textAlign: 'center', fontSize: '0.75rem', color: 'var(--slate)', marginTop: '1.25rem' }}>
-            ⚠️ Academic project — do not use real personal information.
+            Academic project. Please do not enter real personal information.
           </p>
 
           {/* Back to homepage */}
@@ -520,17 +527,6 @@ export default function CitizenLogin() {
         </div>
       </div>
 
-      {/* Responsive: hide brand panel on mobile */}
-      <style>{`
-        @media (max-width: 900px) {
-          div[style*="grid-template-columns: 1fr 1fr"] {
-            grid-template-columns: 1fr !important;
-          }
-          div[style*="linear-gradient(160deg"] {
-            display: none !important;
-          }
-        }
-      `}</style>
     </div>
   );
 }

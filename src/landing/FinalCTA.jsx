@@ -29,7 +29,7 @@ export default function FinalCTA() {
           <div className="cta-content-inner">
             <div className="cta-brand-tag">
               <span className="cta-tag-dot" />
-              <span>THE LIVING WELFARE NETWORK // CONNECTED & VERIFIED</span>
+              <span>GET STARTED</span>
             </div>
 
             <h2 className="cta-main-title">
@@ -41,7 +41,7 @@ export default function FinalCTA() {
             </p>
 
             <p className="cta-description">
-              Start with your verified profile. Uncover every statutory scheme you qualify for, understand the exact legal clauses behind each match, and prepare your documents with zero bureaucratic guesswork.
+              Answer a few questions, see which schemes fit you and why, and get your documents ready.
             </p>
 
             {/* Action buttons */}
@@ -61,21 +61,21 @@ export default function FinalCTA() {
             <div className="cta-trust-row">
               <div className="cta-trust-item">
                 <CheckCircle2 size={14} style={{ color: 'var(--ledger-green)' }} />
-                <span>Zero Hallucination Eligibility</span>
+                <span>Results come from written rules, not AI</span>
               </div>
               <div className="cta-trust-item">
                 <CheckCircle2 size={14} style={{ color: 'var(--ledger-green)' }} />
-                <span>Encrypted Citizen Vault</span>
+                <span>Only you and authorised officials see your documents</span>
               </div>
               <div className="cta-trust-item">
                 <CheckCircle2 size={14} style={{ color: 'var(--ledger-green)' }} />
-                <span>Official Government Portal Redirection</span>
+                <span>Links to official sites</span>
               </div>
             </div>
 
             {/* Sub-system signature */}
             <div className="cta-system-signoff">
-              <span>SAARTHI · A citizen-facing welfare intelligence layer of NWIS (National Welfare Intelligence System)</span>
+              <span>Saarthi is an academic project and is not a government service.</span>
             </div>
           </div>
         </div>

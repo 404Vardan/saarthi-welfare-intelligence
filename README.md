@@ -198,7 +198,7 @@ See the full technical specification in [docs/architecture.md](docs/architecture
 - **Near-Miss Tolerance Detection**: Identifies schemes where an applicant is within a reasonable tolerance delta (e.g., income marginally above ceiling).
 - **Status-Aware Document Vault (`/documents`)**: Tracks required statutory certificates across six lifecycle stages (`VERIFIED`, `UNDER_REVIEW`, `UPLOADED`, `EXPIRED`, `REJECTED`, `NOT_UPLOADED`).
 - **Application Lifecycle (`/applications`)**: Outbound routing to official government portals with reference code generation.
-- **Ask Saarthi (`/ask-saarthi`)**: AI-assisted conversational interface powered by Gemini 1.5 Flash via serverless edge proxy.
+- **Ask Saarthi (`/ask-saarthi`)**: AI-assisted conversational interface powered by Gemini via serverless edge proxy.
 
 </details>
 

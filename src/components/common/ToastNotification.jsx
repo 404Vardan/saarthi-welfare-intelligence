@@ -21,10 +21,10 @@ const TOAST_ICONS = {
 };
 
 const TOAST_COLORS = {
-  success: { bg: 'rgba(34, 139, 34, 0.1)', border: 'rgba(34, 139, 34, 0.3)', text: '#228B22', icon: '#228B22' },
-  error: { bg: 'rgba(193, 68, 45, 0.1)', border: 'rgba(193, 68, 45, 0.3)', text: '#C1442D', icon: '#C1442D' },
-  warning: { bg: 'rgba(196, 152, 59, 0.1)', border: 'rgba(196, 152, 59, 0.3)', text: '#A07828', icon: '#C4983B' },
-  info: { bg: 'rgba(11, 31, 58, 0.06)', border: 'rgba(11, 31, 58, 0.15)', text: '#0B1F3A', icon: '#6B7A8D' }
+  success: { bg: '#EDF7EF', border: 'rgba(34, 139, 34, 0.3)', text: '#1B6B2A', icon: '#228B22' },
+  error: { bg: '#FCEFEB', border: 'rgba(193, 68, 45, 0.3)', text: '#9E3320', icon: '#C1442D' },
+  warning: { bg: '#FCF5E3', border: 'rgba(196, 152, 59, 0.3)', text: '#735214', icon: '#C4983B' },
+  info: { bg: '#FFFDF8', border: 'rgba(11, 31, 58, 0.15)', text: '#0B1F3A', icon: '#6B7A8D' }
 };
 
 function Toast({ id, message, type = 'info', onDismiss }) {
@@ -111,11 +111,12 @@ export function ToastProvider({ children }) {
             position: 'fixed',
             top: '1rem',
             right: '1rem',
-            zIndex: 'var(--z-toast, 600)',
+            zIndex: 3000,
             display: 'flex',
             flexDirection: 'column',
             gap: '0.5rem',
-            pointerEvents: 'auto'
+            pointerEvents: 'auto',
+            maxWidth: 'calc(100vw - 2rem)'
           }}
         >
           {toasts.map(toast => (

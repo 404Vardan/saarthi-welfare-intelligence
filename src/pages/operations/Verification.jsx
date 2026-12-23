@@ -1,182 +1,155 @@
-import React, { useState, useEffect } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
+import { CheckCircle2, XCircle } from 'lucide-react';
 import { SchemeRegistryAPI } from '../../api/registryApi';
-import { CheckCircle2, XCircle, AlertCircle, ArrowRight, Eye } from 'lucide-react';
+import { useAuth } from '../../context/AuthContext';
+import { useSchemes } from '../../context/SchemeContext';
+import { useToast } from '../../components/common/ToastNotification';
+import { EmptyState, ErrorNote, SampleDataNote } from '../../components/common/PageStates';
+
+const FILTERS = [
+  { value: '', label: 'All' },
+  { value: 'PENDING', label: 'Pending' },
+  { value: 'APPROVED', label: 'Approved' },
+  { value: 'REJECTED', label: 'Rejected' }
+];
+
+const format = value => (typeof value === 'string' ? value : JSON.stringify(value ?? null, null, 2));
 
 export default function OpsVerification() {
-  const [queue, setQueue] = useState([]);
-  const [filter, setFilter] = useState('');
-  const [toast, setToast] = useState('');
-  const [rejectingId, setRejectingId] = useState(null);
-  const [rejectNotes, setRejectNotes] = useState('');
+  const { user, isDemo } = useAuth();
+  const { refreshSchemes } = useSchemes();
+  const { showToast } = useToast();
+  const [queue, setQueue] = useState(null);
+  const [error, setError] = useState(null);
+  const [filter, setFilter] = useState('PENDING');
+  const [busyId, setBusyId] = useState(null);
+  const [rejecting, setRejecting] = useState(null);
+  const [notes, setNotes] = useState('');
 
-  useEffect(() => {
-    async function load() {
-      const items = await SchemeRegistryAPI.fetchVerificationQueue(filter || null);
-      setQueue(items);
+  const load = useCallback(async () => {
+    setError(null);
+    try {
+      setQueue(await SchemeRegistryAPI.fetchVerificationQueue());
+    } catch (err) {
+      setQueue([]);
+      setError(err.message);
     }
-    load();
-  }, [filter]);
+  }, []);
 
-  const handleApprove = async (id) => {
-    await SchemeRegistryAPI.approveVerification(id, 'Approved by operator', 'Demo Operator');
-    setToast('✓ Verification item approved, promoted to VERIFIED, and published to v_active_schemes!');
-    setQueue(prev => prev.filter(i => i.id !== id));
-    setTimeout(() => setToast(''), 3500);
+  useEffect(() => { load(); }, [load]);
+
+  const review = async (item, status, reviewNotes) => {
+    setBusyId(item.id);
+    try {
+      const { published } = await SchemeRegistryAPI.review(item, status, reviewNotes, user?.full_name || user?.email);
+      if (published) await refreshSchemes();
+      showToast(
+        status === 'REJECTED' ? 'Proposal rejected.'
+          : published ? `Approved. ${published.scheme_code} is now on rule ${published.rule_version}.`
+            : 'Approved. It holds no publishable rule change, so the scheme itself is unchanged.',
+        'success'
+      );
+      setRejecting(null);
+      setNotes('');
+      await load();
+    } catch (err) {
+      showToast(err.message, 'error');
+    } finally {
+      setBusyId(null);
+    }
   };
 
-  const handleRejectSubmit = async () => {
-    if (!rejectingId) return;
-    await SchemeRegistryAPI.rejectVerification(rejectingId, rejectNotes || 'Rejected by operator', 'Demo Operator');
-    setToast('Verification item rejected with operator review notes.');
-    setQueue(prev => prev.filter(i => i.id !== rejectingId));
-    setRejectingId(null);
-    setRejectNotes('');
-    setTimeout(() => setToast(''), 3500);
-  };
+  const count = status => (queue || []).filter(i => !status || i.status === status).length;
+  const visible = (queue || []).filter(i => !filter || i.status === filter);
 
   return (
     <div>
       <header className="ops-page-header">
-        <h1 className="ops-page-title">Verification & Ingestion Review Queue</h1>
-        <p className="ops-page-subtitle">
-          Side-by-side rule diff inspection. Approved rules take effect immediately across all citizen recommendation engines.
-        </p>
+        <h1 className="ops-page-title">Verification Queue</h1>
+        <p className="ops-page-subtitle">Compare each proposed change with the rules in force. Approving publishes it to citizens.</p>
       </header>
 
-      {toast && (
-        <div className="ops-toast success" style={{ position: 'static', marginBottom: '20px' }}>
-          {toast}
-        </div>
-      )}
+      {isDemo && <SampleDataNote>These proposals are illustrative, not real notifications. Approving one changes the rules in this browser only.</SampleDataNote>}
+      <ErrorNote message={error} onRetry={load} />
 
-      {/* Filter Tabs */}
       <div className="ops-tabs">
-        <button className={`ops-tab ${filter === '' ? 'active' : ''}`} onClick={() => setFilter('')}>All</button>
-        <button className={`ops-tab ${filter === 'PENDING' ? 'active' : ''}`} onClick={() => setFilter('PENDING')}>Pending Review</button>
-        <button className={`ops-tab ${filter === 'APPROVED' ? 'active' : ''}`} onClick={() => setFilter('APPROVED')}>Approved</button>
-        <button className={`ops-tab ${filter === 'REJECTED' ? 'active' : ''}`} onClick={() => setFilter('REJECTED')}>Rejected</button>
+        {FILTERS.map(f => (
+          <button key={f.value} type="button" className={`ops-tab ${filter === f.value ? 'active' : ''}`} aria-pressed={filter === f.value} onClick={() => setFilter(f.value)}>
+            {f.label} ({count(f.value)})
+          </button>
+        ))}
       </div>
 
-      {queue.length === 0 ? (
-        <div className="ops-empty-state">
-          <div className="empty-icon">✅</div>
-          <h4>Verification Queue is Clear</h4>
-          <p>All newly discovered schemes and proposed rule revisions have been reviewed.</p>
-        </div>
-      ) : (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
-          {queue.map(item => (
-            <div key={item.id} className="ops-verification-card">
-              <div className="ops-verification-header">
-                <div>
-                  <div className="ops-verification-title">{item.title}</div>
-                  <div className="ops-verification-scheme" style={{ marginTop: '2px' }}>
-                    Scheme: <strong style={{ color: 'var(--brass-gold)' }}>{item.scheme_registry?.scheme_code}</strong> · {item.scheme_registry?.official_name}
-                  </div>
-                </div>
-                <div style={{ display: 'flex', gap: '8px' }}>
-                  <span className="ops-badge ops-priority-high">{item.priority}</span>
-                  <span className="ops-badge ops-badge-pending">{item.status}</span>
-                </div>
-              </div>
-
-              <div className="ops-verification-body">
-                <div style={{ fontSize: '13px', color: 'rgba(255,255,255,0.6)', marginBottom: '12px' }}>
-                  Source: <strong style={{ color: 'white' }}>{item.detection_source}</strong> · Gazette URL: <a href={item.detection_url} target="_blank" rel="noreferrer" style={{ color: '#60a5fa', textDecoration: 'none' }}>{item.detection_url}</a>
-                </div>
-
-                {/* Side-by-Side Visual Diff Container */}
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px', background: 'rgba(0,0,0,0.3)', padding: '16px', borderRadius: '6px', border: '1px solid rgba(255,255,255,0.06)' }}>
-                  {/* Left: Previous Active State */}
-                  <div>
-                    <div style={{ fontSize: '11px', fontFamily: 'var(--font-mono)', color: 'rgba(255,255,255,0.4)', textTransform: 'uppercase', marginBottom: '6px' }}>
-                      Current Active Rules (v1.0 Baseline)
-                    </div>
-                    <div className="ops-json" style={{ background: 'rgba(193,68,45,0.08)', borderColor: 'rgba(193,68,45,0.2)', color: 'rgba(255,255,255,0.8)' }}>
-                      {JSON.stringify({
-                        income_limit: item.proposed_changes?.income_limit?.old || 200000,
-                        occupation: ['farmer'],
-                        land_ownership: ['below_2_acres', '2_to_5_acres']
-                      }, null, 2)}
-                    </div>
-                  </div>
-
-                  {/* Right: Proposed Revision */}
-                  <div>
-                    <div style={{ fontSize: '11px', fontFamily: 'var(--font-mono)', color: 'var(--ledger-green)', textTransform: 'uppercase', marginBottom: '6px', fontWeight: 700 }}>
-                      Proposed Revision ({item.proposed_changes?.version || 'v1.1'})
-                    </div>
-                    <div className="ops-json" style={{ background: 'rgba(31,122,77,0.1)', borderColor: 'rgba(31,122,77,0.3)', color: '#86efac' }}>
-                      {JSON.stringify(item.proposed_changes?.rules || item.proposed_changes, null, 2)}
-                    </div>
-                  </div>
-                </div>
-              </div>
-
-              <div className="ops-verification-actions">
-                <button
-                  onClick={() => handleApprove(item.id)}
-                  className="ops-btn ops-btn-success ops-btn-sm"
-                  style={{ display: 'flex', alignItems: 'center', gap: '6px' }}
-                >
-                  <CheckCircle2 size={14} /> Approve & Publish Rule
-                </button>
-                <button
-                  onClick={() => setRejectingId(item.id)}
-                  className="ops-btn ops-btn-danger ops-btn-sm"
-                  style={{ display: 'flex', alignItems: 'center', gap: '6px' }}
-                >
-                  <XCircle size={14} /> Reject Revision
-                </button>
-              </div>
-            </div>
-          ))}
-        </div>
+      {queue === null && <p className="ops-page-subtitle">Loading proposals…</p>}
+      {queue !== null && !error && visible.length === 0 && (
+        <EmptyState title={filter === 'PENDING' ? 'Nothing left to review' : 'No proposals here'}>
+          {filter === 'PENDING' ? 'New proposals will appear here.' : 'Choose another tab to see other proposals.'}
+        </EmptyState>
       )}
 
-      {/* Reject Modal */}
-      {rejectingId && (
-        <div style={{
-          position: 'fixed',
-          top: 0, left: 0, right: 0, bottom: 0,
-          background: 'rgba(0,0,0,0.7)',
-          backdropFilter: 'blur(4px)',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          zIndex: 1000,
-          padding: '1rem'
-        }}>
-          <div className="ops-card" style={{ maxWidth: '480px', width: '100%', padding: '24px' }}>
-            <h3 style={{ color: 'white', margin: '0 0 8px 0' }}>Reject Verification Item</h3>
-            <p style={{ color: 'rgba(255,255,255,0.6)', fontSize: '13px', marginBottom: '16px' }}>
-              Please state the reason for rejection (e.g. invalid gazette citation or conflicting ministry clause).
+      <div style={{ display: 'grid', gap: '20px' }}>
+        {visible.map(item => (
+          <article key={item.id} className="ops-card" style={{ marginBottom: 0 }}>
+            <div className="ops-row">
+              <div>
+                <h3 style={{ border: 0, margin: 0, padding: 0 }}>{item.title}</h3>
+                <p className="ops-page-subtitle" style={{ marginTop: '4px' }}>
+                  {item.scheme ? `${item.scheme.scheme_code} · ${item.scheme.official_name}` : `${item.schemeLabel || 'Unknown scheme'} (not in the catalogue)`}
+                </p>
+              </div>
+              <div style={{ display: 'flex', gap: '8px' }}>
+                <span className={`ops-badge ops-priority-${String(item.priority).toLowerCase()}`}>{item.priority}</span>
+                <span className={`ops-badge ops-badge-${String(item.status).toLowerCase()}`}>{item.status}</span>
+              </div>
+            </div>
+
+            <p className="ops-page-subtitle" style={{ margin: '12px 0' }}>
+              Source: {item.source || 'not recorded'}
+              {/^https?:\/\//.test(item.url || '') && <> · <a href={item.url} target="_blank" rel="noreferrer" style={{ color: '#60a5fa' }}>Open source</a></>}
             </p>
+
+            {Object.entries(item.changes).map(([field, value]) => (
+              <div key={field} className="ops-diff-grid">
+                <div>
+                  <div className="ops-field-label">Now: {field.replace(/_/g, ' ')}</div>
+                  <pre className="ops-json">{item.scheme ? format(item.scheme[field]) : 'Not available'}</pre>
+                </div>
+                <div>
+                  <div className="ops-field-label" style={{ color: '#4ade80' }}>Proposed</div>
+                  <pre className="ops-json proposed">{format(value)}</pre>
+                </div>
+              </div>
+            ))}
+
+            {item.reviewNotes && <p className="ops-page-subtitle">Review notes: {item.reviewNotes}</p>}
+
+            {['PENDING', 'IN_REVIEW'].includes(item.status) && (
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '10px', marginTop: '16px' }}>
+                <button type="button" disabled={busyId === item.id} onClick={() => review(item, 'APPROVED', 'Approved')} className="ops-btn ops-btn-success ops-btn-icon">
+                  <CheckCircle2 size={14} /> {item.publishable ? 'Approve and publish' : 'Approve'}
+                </button>
+                <button type="button" disabled={busyId === item.id} onClick={() => setRejecting(item)} className="ops-btn ops-btn-danger ops-btn-icon">
+                  <XCircle size={14} /> Reject
+                </button>
+              </div>
+            )}
+          </article>
+        ))}
+      </div>
+
+      {rejecting && (
+        <div className="ops-modal" role="dialog" aria-modal="true" aria-labelledby="reject-title" onKeyDown={e => e.key === 'Escape' && setRejecting(null)}>
+          <form className="ops-card" onSubmit={e => { e.preventDefault(); review(rejecting, 'REJECTED', notes.trim()); }}>
+            <h3 id="reject-title">Reject this proposal?</h3>
             <div className="ops-form-group">
-              <textarea
-                className="ops-textarea"
-                placeholder="Enter review notes..."
-                value={rejectNotes}
-                onChange={e => setRejectNotes(e.target.value)}
-              />
+              <label htmlFor="reject-notes">Reason</label>
+              <textarea id="reject-notes" className="ops-textarea" autoFocus required rows={3} value={notes} onChange={e => setNotes(e.target.value)} />
             </div>
             <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '10px' }}>
-              <button
-                type="button"
-                onClick={() => setRejectingId(null)}
-                className="ops-btn ops-btn-ghost ops-btn-sm"
-              >
-                Cancel
-              </button>
-              <button
-                type="button"
-                onClick={handleRejectSubmit}
-                className="ops-btn ops-btn-danger ops-btn-sm"
-              >
-                Confirm Rejection
-              </button>
+              <button type="button" onClick={() => setRejecting(null)} className="ops-btn ops-btn-ghost">Cancel</button>
+              <button type="submit" disabled={busyId === rejecting.id || !notes.trim()} className="ops-btn ops-btn-danger">Reject proposal</button>
             </div>
-          </div>
+          </form>
         </div>
       )}
     </div>

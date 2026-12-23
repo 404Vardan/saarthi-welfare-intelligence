@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
+import { POLICY_BASELINE, signed, signedCrore, simulatePolicy } from '../utils/policyModel';
 import { 
   BarChart3, 
   MapPin, 
@@ -37,36 +38,36 @@ const NWIS_CAPABILITIES = [
     id: 'coverage',
     title: 'WELFARE COVERAGE',
     icon: Users,
-    desc: 'Aggregates multi-department scheme entitlements across socio-economic strata, revealing composite coverage densities.',
-    metric: 'Composite Entitlement Mapping'
+    desc: 'Shows how many eligible people each scheme reaches.',
+    metric: 'Who is reached'
   },
   {
     id: 'districts',
     title: 'DISTRICT INSIGHTS',
     icon: MapPin,
-    desc: 'Pinpoints geographic delivery disparities across taluks and blocks to direct targeted administrative outreach.',
-    metric: 'Sub-District Disparity Tracking'
+    desc: 'Compares districts so that outreach goes where it is needed.',
+    metric: 'Compare places'
   },
   {
     id: 'gaps',
     title: 'WELFARE GAPS',
     icon: ShieldAlert,
-    desc: 'Identifies the structural drop-off between statutory eligibility and finalized scheme disbursement.',
-    metric: 'Real-Time Bottleneck Auditing'
+    desc: 'Shows where people drop out between qualifying and being paid.',
+    metric: 'Causes of drop-off'
   },
   {
     id: 'performance',
     title: 'SCHEME PERFORMANCE',
     icon: TrendingUp,
-    desc: 'Compares application throughput, turnaround times, and document rejection patterns across participating programmes.',
-    metric: 'Comparative Lifecycle Velocity'
+    desc: 'Compares spending, processing time and coverage across schemes.',
+    metric: 'Speed and reach'
   },
   {
     id: 'simulation',
     title: 'POLICY SIMULATION',
     icon: Sliders,
-    desc: 'Enables administrators to test prospective eligibility threshold revisions and estimate fiscal outlay before notification.',
-    metric: 'Deterministic What-If Modelling'
+    desc: 'Tests a change to the rules and estimates its cost.',
+    metric: 'What if'
   }
 ];
 
@@ -75,12 +76,7 @@ export default function NationalIntelligenceSection() {
   
   // Interactive Policy Lab Simulation state
   const [incomeCeiling, setIncomeCeiling] = useState(250000);
-  const baseline = 200000;
-  const ratio = (incomeCeiling - baseline) / baseline;
-  const popDelta = (ratio * 34.2).toFixed(1);
-  const benDelta = Math.round(ratio * 24200);
-  const budgetDelta = (ratio * 14.8).toFixed(1);
-  const sign = ratio >= 0 ? '+' : '';
+  const result = simulatePolicy({ ...POLICY_BASELINE, incomeLimit: incomeCeiling });
 
   return (
     <section className="nwis-section-wrapper" id="government" aria-label="National Welfare Intelligence System (NWIS)">
@@ -88,13 +84,13 @@ export default function NationalIntelligenceSection() {
         {/* Header */}
         <div className="section-header-centered">
           <div className="section-eyebrow">
-            <span>SECTION 07 // MACRO SYSTEM ARCHITECTURE</span>
+            <span>FOR GOVERNMENT</span>
           </div>
           <h2 className="section-heading-primary">
             FROM CITIZEN INTELLIGENCE TO POLICY INTELLIGENCE.
           </h2>
           <p className="section-lead-paragraph">
-            When citizen-level intelligence connects at national scale, NWIS enables evidence-based governance. Administrators can identify welfare delivery gaps, analyze district variance, and simulate policy modifications before implementation.
+            The government console shows how officials could find delivery gaps, compare districts and test a rule change before making it. It runs on sample data.
           </p>
         </div>
 
@@ -160,10 +156,10 @@ export default function NationalIntelligenceSection() {
           <div className="sim-titlebar">
             <div className="sim-title-left">
               <Sliders size={16} style={{ color: 'var(--brass-gold)' }} />
-              <span className="sim-title-text">NWIS POLICY LAB // SYNTHETIC IMPACT SIMULATOR</span>
+              <span className="sim-title-text">POLICY LAB</span>
             </div>
             <div className="sim-status-tag">
-              <span>DEMONSTRATION SIMULATION ENGINE</span>
+              <span>SAMPLE DATA</span>
             </div>
           </div>
 
@@ -175,7 +171,7 @@ export default function NationalIntelligenceSection() {
                 <span className="ctrl-value">₹{(incomeCeiling / 100000).toFixed(2)} Lakhs</span>
               </div>
               <p className="ctrl-sub">
-                Adjust eligibility ceiling to simulate aggregate population eligibility shifts against synthetic demographic samples.
+                Move the income limit of a ₹6,000 a year scheme to see who gains and what it costs.
               </p>
 
               <div className="sim-slider-wrap">
@@ -203,40 +199,40 @@ export default function NationalIntelligenceSection() {
                   <span>Open Government Console</span>
                   <ExternalLink size={14} />
                 </Link>
-                <span className="admin-console-sub">Government credentials required</span>
+                <span className="admin-console-sub">A demo account is available</span>
               </div>
             </div>
 
             {/* Impact Metric Cards */}
             <div className="sim-metrics-column">
               <div className="sim-kpi-card">
-                <span className="kpi-label">Projected Population Delta</span>
-                <div className="kpi-val" style={{ color: ratio >= 0 ? 'var(--ledger-green)' : 'var(--seal-vermillion)' }}>
-                  {sign}{popDelta}%
+                <span className="kpi-label">Change in eligible people</span>
+                <div className="kpi-val" style={{ color: result.change >= 0 ? 'var(--ledger-green)' : 'var(--seal-vermillion)' }}>
+                  {signed(result.changePct, 1)}%
                 </div>
-                <span className="kpi-sub">Simulated eligible population change</span>
+                <span className="kpi-sub">Compared with a ₹2 lakh limit</span>
               </div>
 
               <div className="sim-kpi-card">
-                <span className="kpi-label">Beneficiary Shift</span>
+                <span className="kpi-label">People gained or lost</span>
                 <div className="kpi-val">
-                  {sign}{benDelta.toLocaleString('en-IN')}
+                  {signed(result.change)}
                 </div>
-                <span className="kpi-sub">Estimated net household volume</span>
+                <span className="kpi-sub">In one invented district</span>
               </div>
 
               <div className="sim-kpi-card">
-                <span className="kpi-label">Estimated Fiscal Outlay</span>
+                <span className="kpi-label">Change in yearly cost</span>
                 <div className="kpi-val" style={{ color: 'var(--brass-gold)' }}>
-                  {sign}₹{budgetDelta} Cr
+                  {signedCrore(result.costChange)}
                 </div>
-                <span className="kpi-sub">Projected annual budget reallocation</span>
+                <span className="kpi-sub">At ₹6,000 a person</span>
               </div>
             </div>
           </div>
 
           <div className="sim-disclaimer-strip">
-            <span>*Illustrative simulation computed via deterministic rule algorithms over synthetic representative demographic models. No live citizen records are exposed.</span>
+            <span>A simple illustration, not a forecast. It uses no citizen records.</span>
           </div>
         </div>
       </div>

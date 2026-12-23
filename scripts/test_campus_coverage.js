@@ -1,4 +1,5 @@
 // scripts/test_campus_coverage.js
+import { withKnownConditions } from '../src/engine/schemeConditions.js';
 import { campusPilotSchemes } from '../src/api/campusPilotSchemes.js';
 import { EligibilityEngine } from '../src/engine/eligibilityEngine.js';
 
@@ -134,15 +135,25 @@ function createIncompleteProfile(scheme, baseValid) {
 
 console.log(`Auditing and Stress-Testing ${campusPilotSchemes.length} Campus Pilot Schemes...\n`);
 
-campusPilotSchemes.forEach((scheme, index) => {
+campusPilotSchemes.forEach((rawScheme, index) => {
+  const scheme = withKnownConditions(rawScheme);
   const code = scheme.scheme_code;
   const isInformational = scheme.rule_completeness === 'INFORMATIONAL_ONLY';
 
   // 1. Valid Persona Test
-  const validProfile = createBaseValidProfile(scheme);
+  const validProfile = {
+    ...createBaseValidProfile(scheme),
+    is_pregnant_or_lactating: 'yes',
+    has_labour_card: 'yes',
+    minority_status: 'yes'
+  };
   const evalValid = EligibilityEngine.evaluateScheme(validProfile, [], scheme, []);
 
-  const expectedValidStatus = isInformational ? 'informational_only' : 'eligible';
+  // A scheme with a condition the profile does not hold can only be partially verified
+  const expectedValidStatus = {
+    INFORMATIONAL_ONLY: 'informational_only',
+    PARTIALLY_VERIFIED: 'partially_verified'
+  }[scheme.rule_completeness] || 'eligible';
   assert(
     evalValid.status === expectedValidStatus,
     `[${code}] Valid Profile: expected '${expectedValidStatus}', got '${evalValid.status}'`

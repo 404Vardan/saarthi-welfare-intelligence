@@ -342,7 +342,7 @@ const svanidhiScheme = {
   documents: ['Aadhaar Card', 'Vending Certificate / Urban Local Body ID']
 };
 const p8Eval = EligibilityEngine.evaluateScheme(persona8, [], svanidhiScheme, []);
-assertEqual(p8Eval.status, 'eligible', 'Persona 8 (Street Vendor) is ELIGIBLE for PM SVANidhi');
+assertEqual(p8Eval.status, 'partially_verified', 'Persona 8 (Street Vendor) is told what to confirm for PM SVANidhi');
 
 // Persona 9: Pregnant / Lactating Mother (PMMVY)
 const persona9 = {
@@ -371,7 +371,7 @@ const pmmvyScheme = {
   documents: ['Aadhaar Card', 'Mother Child Protection (MCP) Card', 'Bank Passbook']
 };
 const p9Eval = EligibilityEngine.evaluateScheme(persona9, [], pmmvyScheme, []);
-assertEqual(p9Eval.status, 'eligible', 'Persona 9 (Pregnant Mother) is ELIGIBLE for PMMVY');
+assertEqual(p9Eval.status, 'partially_verified', 'Persona 9 (Pregnant Mother) is told what to confirm for PMMVY');
 
 // Persona 10: Incomplete / Unauthenticated Profile (Missing mandatory inputs)
 const persona10 = {

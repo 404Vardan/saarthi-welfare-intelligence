@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { Suspense, useState } from 'react';
 import { NavLink, Outlet, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import { useLanguage } from '../../context/LanguageContext';
@@ -6,6 +6,7 @@ import CommandPalette from '../common/CommandPalette';
 import AskSaarthiDrawer from '../common/AskSaarthiDrawer';
 import Breadcrumbs from '../common/Breadcrumbs';
 import LanguageSelector from '../common/LanguageSelector';
+import { ErrorNote, SampleDataNote } from '../common/PageStates';
 import {
   LayoutDashboard,
   UserCheck,
@@ -22,14 +23,13 @@ import {
   Settings,
   LogOut,
   Search,
-  Command,
   Menu,
-  X,
-  Globe
+  X
 } from 'lucide-react';
 
 export default function CitizenLayout() {
-  const { profile, signOut } = useAuth();
+  const { profile, user, signOut, isDemo, dataError, reloadData } = useAuth();
+  const displayName = profile?.full_name || user?.full_name || 'Citizen';
   const { t } = useLanguage();
   const navigate = useNavigate();
   const [commandPaletteOpen, setCommandPaletteOpen] = useState(false);
@@ -64,13 +64,12 @@ export default function CitizenLayout() {
         </div>
 
         <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-          <LanguageSelector />
           <button
             type="button"
             onClick={() => setCommandPaletteOpen(true)}
             className="btn-icon-subtle"
-            style={{ padding: '6px', background: 'var(--paper-dark)', border: '1px solid var(--border)', borderRadius: '6px', cursor: 'pointer', color: 'var(--ink-navy)' }}
-            title="Search schemes"
+            style={{ padding: '9px', background: 'var(--paper-dark)', border: '1px solid var(--border)', borderRadius: '6px', cursor: 'pointer', color: 'var(--ink-navy)' }}
+            aria-label="Search schemes"
           >
             <Search size={16} />
           </button>
@@ -89,15 +88,14 @@ export default function CitizenLayout() {
       {/* Grouped Sidebar Navigation */}
       <aside className={`sidebar ${mobileNavOpen ? 'open' : ''}`}>
         {/* Brand & Language Selector */}
-        <div className="sidebar-brand" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+        <div className="sidebar-brand">
           <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
             <div className="brand-seal-mark">S</div>
             <div>
               <div className="brand-name">SAARTHI</div>
-              <div className="brand-tagline">National Welfare System</div>
+              <div className="brand-tagline">Welfare Navigator</div>
             </div>
           </div>
-          <LanguageSelector />
         </div>
 
         {/* Global Search Command Bar Shortcut */}
@@ -110,10 +108,10 @@ export default function CitizenLayout() {
               alignItems: 'center',
               justifyContent: 'space-between',
               padding: '8px 12px',
-              background: 'rgba(255,255,255,0.06)',
-              border: '1px solid rgba(255,255,255,0.12)',
+              background: '#FFFFFF',
+              border: '1px solid var(--border)',
               borderRadius: '6px',
-              color: 'rgba(255,255,255,0.6)',
+              color: 'var(--slate)',
               fontSize: '0.8rem',
               cursor: 'pointer'
             }}
@@ -121,7 +119,7 @@ export default function CitizenLayout() {
             <span style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
               <Search size={14} color="var(--brass-gold)" /> {t('searchOrJump')}
             </span>
-            <span style={{ fontSize: '10px', fontFamily: 'var(--font-mono)', background: 'rgba(255,255,255,0.1)', padding: '2px 5px', borderRadius: '3px', color: 'rgba(255,255,255,0.8)' }}>
+            <span style={{ fontSize: '10px', fontFamily: 'var(--font-mono)', background: 'var(--paper-dark)', padding: '2px 5px', borderRadius: '3px', whiteSpace: 'nowrap' }}>
               Ctrl+K
             </span>
           </button>
@@ -218,41 +216,22 @@ export default function CitizenLayout() {
               border: '1.5px solid var(--brass-gold)',
               flexShrink: 0
             }}>
-              {(profile?.full_name || 'Vardan Desai').charAt(0).toUpperCase()}
+              {displayName.charAt(0).toUpperCase()}
             </div>
             <div style={{ minWidth: 0, flex: 1 }}>
               <div className="user-name" style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                {profile?.full_name || 'Vardan Desai'}
+                {displayName}
               </div>
-              <div className="user-role" style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
-                <span style={{ display: 'inline-block', width: '6px', height: '6px', borderRadius: '50%', backgroundColor: '#10B981' }}></span>
-                {t('verifiedCitizen')}
+              <div className="user-role" style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                {isDemo ? 'Demo persona' : user?.email}
               </div>
             </div>
           </div>
 
-          {/* Sub-actions: Settings & Language */}
+          {/* Language */}
           <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', borderTop: '1px solid rgba(0,0,0,0.06)', paddingTop: '8px' }}>
-            <NavLink
-              to="/citizen/settings"
-              onClick={closeMobileNav}
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: '8px',
-                padding: '4px 6px',
-                borderRadius: '5px',
-                fontSize: '0.78rem',
-                color: 'var(--ink-navy)',
-                textDecoration: 'none'
-              }}
-            >
-              <Settings size={14} color="var(--slate)" />
-              <span>{t('accountSettings')}</span>
-            </NavLink>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '2px 6px' }}>
               <span style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '0.78rem', color: 'var(--ink-navy)' }}>
-                <Globe size={14} color="var(--slate)" />
                 <span>{t('language')}</span>
               </span>
               <LanguageSelector />
@@ -293,7 +272,9 @@ export default function CitizenLayout() {
       {/* Main Content Area */}
       <main className="main-content">
         <Breadcrumbs />
-        <Outlet />
+        {isDemo && <SampleDataNote>You are using a fictional demo persona. Changes stay in this browser and nothing is sent to a government office.</SampleDataNote>}
+        <ErrorNote message={dataError} onRetry={reloadData} />
+        <Suspense fallback={<p className="page-loading" role="status">Loading…</p>}><Outlet /></Suspense>
       </main>
 
       {/* Mobile Persistent Bottom Navigation Bar (< 1024px) */}

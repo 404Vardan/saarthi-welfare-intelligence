@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { Suspense, useState } from 'react';
 import { NavLink, Outlet, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import Breadcrumbs from '../common/Breadcrumbs';
@@ -18,7 +18,7 @@ import {
 } from 'lucide-react';
 
 export default function GovernmentLayout() {
-  const { signOut } = useAuth();
+  const { user, isAdmin, isDemo, signOut } = useAuth();
   const navigate = useNavigate();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
@@ -45,6 +45,8 @@ export default function GovernmentLayout() {
           <button
             type="button"
             onClick={() => setMobileMenuOpen(prev => !prev)}
+            aria-label={mobileMenuOpen ? 'Close menu' : 'Open menu'}
+            aria-expanded={mobileMenuOpen}
             style={{ background: 'none', border: 'none', color: 'white', cursor: 'pointer', padding: '4px' }}
           >
             {mobileMenuOpen ? <X size={22} /> : <Menu size={22} />}
@@ -70,57 +72,57 @@ export default function GovernmentLayout() {
           <div className="brand-seal-mark">G</div>
           <div>
             <div className="brand-name">SAARTHI // GOV</div>
-            <div className="brand-tagline">National Welfare Intelligence</div>
+            <div className="brand-tagline">Welfare Analytics</div>
           </div>
         </div>
 
         {/* Navigation Groups */}
         <nav className="gov-nav">
           {/* 1. OVERVIEW */}
-          <div className="gov-section-title">OVERVIEW</div>
+          <div className="gov-section-title">Home</div>
           <NavLink to="/government/dashboard" onClick={closeMenu} className={({ isActive }) => `gov-nav-link ${isActive ? 'active' : ''}`}>
             <LayoutDashboard size={16} />
-            <span>Command Center</span>
+            <span>Overview</span>
           </NavLink>
 
           {/* 2. INTELLIGENCE */}
-          <div className="gov-section-title">INTELLIGENCE</div>
+          <div className="gov-section-title">Delivery</div>
           <NavLink to="/government/districts" onClick={closeMenu} className={({ isActive }) => `gov-nav-link ${isActive ? 'active' : ''}`}>
             <MapPin size={16} />
-            <span>District Intelligence</span>
+            <span>Districts</span>
           </NavLink>
           <NavLink to="/government/gap-analysis" onClick={closeMenu} className={({ isActive }) => `gov-nav-link ${isActive ? 'active' : ''}`}>
             <AlertTriangle size={16} />
-            <span>Welfare Gaps</span>
+            <span>Gap analysis</span>
           </NavLink>
           <NavLink to="/government/performance" onClick={closeMenu} className={({ isActive }) => `gov-nav-link ${isActive ? 'active' : ''}`}>
             <BarChart3 size={16} />
-            <span>Scheme Performance</span>
+            <span>Scheme performance</span>
           </NavLink>
           <NavLink to="/government/fraud" onClick={closeMenu} className={({ isActive }) => `gov-nav-link ${isActive ? 'active' : ''}`}>
             <ShieldAlert size={16} />
-            <span>Risk Intelligence</span>
+            <span>Risk signals</span>
           </NavLink>
 
           {/* 3. POLICY */}
-          <div className="gov-section-title">POLICY</div>
+          <div className="gov-section-title">Policy</div>
           <NavLink to="/government/policy-lab" onClick={closeMenu} className={({ isActive }) => `gov-nav-link ${isActive ? 'active' : ''}`}>
             <Scale size={16} />
-            <span>Policy Lab</span>
+            <span>Policy lab</span>
           </NavLink>
 
           {/* 4. REPORTS */}
-          <div className="gov-section-title">REPORTS</div>
+          <div className="gov-section-title">Reports</div>
           <NavLink to="/government/reports" onClick={closeMenu} className={({ isActive }) => `gov-nav-link ${isActive ? 'active' : ''}`}>
             <FileSpreadsheet size={16} />
-            <span>Reports & Exports</span>
+            <span>Reports</span>
           </NavLink>
 
           {/* 5. ACCOUNT */}
-          <div className="gov-section-title">ACCOUNT</div>
+          <div className="gov-section-title">Tools</div>
           <NavLink to="/government/audit" onClick={closeMenu} className={({ isActive }) => `gov-nav-link ${isActive ? 'active' : ''}`}>
             <Search size={16} />
-            <span>Citizen Audit</span>
+            <span>Application lookup</span>
           </NavLink>
           <NavLink to="/government/settings" onClick={closeMenu} className={({ isActive }) => `gov-nav-link ${isActive ? 'active' : ''}`}>
             <Settings size={16} />
@@ -132,13 +134,14 @@ export default function GovernmentLayout() {
         <div className="sidebar-user">
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
             <div>
-              <div className="user-name">Central Administration</div>
-              <div className="user-role">Ministry of Planning & Welfare</div>
+              <div className="user-name">{user?.full_name || 'Government user'}</div>
+              <div className="user-role">{user?.title || (isAdmin ? 'Administrator' : 'Government official')}</div>
             </div>
             <button
               onClick={handleLogout}
-              style={{ background: 'none', border: 'none', color: 'rgba(255,255,255,0.5)', cursor: 'pointer', padding: '4px' }}
-              title="Sign Out"
+              style={{ background: 'none', border: 'none', color: 'rgba(255,255,255,0.8)', cursor: 'pointer', padding: '8px' }}
+              title="Sign out"
+              aria-label="Sign out"
             >
               <LogOut size={16} />
             </button>
@@ -149,7 +152,7 @@ export default function GovernmentLayout() {
       {/* Main Content Area */}
       <main className="gov-content">
         <Breadcrumbs />
-        <Outlet />
+        <Suspense fallback={<p className="page-loading" role="status">Loading…</p>}><Outlet /></Suspense>
       </main>
     </div>
   );

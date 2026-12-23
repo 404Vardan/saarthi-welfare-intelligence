@@ -29,40 +29,40 @@ const JOURNEY_STEPS = [
     id: 'discover',
     name: 'DISCOVER',
     icon: Compass,
-    headline: 'Unified Entitlement Discovery',
-    detail: 'Profile-driven matching finds schemes across central ministries and state directorates without needing to search multiple portals.'
+    headline: 'Schemes that fit you',
+    detail: 'Your profile is checked against central and state schemes in one go.'
   },
   {
     step: '02',
     id: 'understand',
     name: 'UNDERSTAND',
     icon: BookOpen,
-    headline: 'Plain-Language Explanations',
-    detail: 'Complex statutory legal jargon is broken down into simple, transparent criteria and actionable benefit breakdowns.'
+    headline: 'A reason for each result',
+    detail: 'Each rule is shown in simple words, with your answer beside it.'
   },
   {
     step: '03',
     id: 'prepare',
     name: 'PREPARE',
     icon: FileCheck2,
-    headline: 'Pre-Submission Document Audit',
-    detail: 'Saarthi evaluates your uploaded records against mandatory verification guidelines to identify missing proofs before you apply.'
+    headline: 'Your documents',
+    detail: 'Saarthi compares what you have uploaded with what the scheme asks for.'
   },
   {
     step: '04',
     id: 'apply',
     name: 'APPLY',
     icon: Send,
-    headline: 'Direct Official Portal Guidance',
-    detail: 'Saarthi guides you directly to the verified government portal with pre-organized document packages ready for upload.'
+    headline: 'The official site',
+    detail: 'Saarthi links to the official site and keeps your reference number.'
   },
   {
     step: '05',
     id: 'track',
     name: 'TRACK',
     icon: Activity,
-    headline: 'End-to-End Application Ledger',
-    detail: 'Log application reference numbers, track processing milestones, and receive notifications when renewal dates approach.'
+    headline: 'Your applications',
+    detail: 'See the status of each application and which documents expire soon.'
   }
 ];
 
@@ -77,13 +77,13 @@ export default function ActionJourneySection() {
         {/* Header */}
         <div className="section-header-centered">
           <div className="section-eyebrow">
-            <span>SECTION 05 & 06 // FROM DISCOVERY TO ACTION</span>
+            <span>FROM RESULT TO APPLICATION</span>
           </div>
           <h2 className="section-heading-primary">
             KNOWING YOU QUALIFY IS ONLY THE BEGINNING.
           </h2>
           <p className="section-lead-paragraph">
-            Most government applications are delayed or rejected not because the citizen is ineligible, but because documents are missing or instructions are unclear. Saarthi turns passive eligibility into an actionable, completed application.
+            A missing document can hold up an application even when you qualify. Saarthi lists what each scheme asks for and what you already have.
           </p>
         </div>
 
@@ -115,7 +115,7 @@ export default function ActionJourneySection() {
         {/* Active Journey Stage Highlight Banner */}
         <div className="active-journey-banner">
           <div className="journey-banner-left">
-            <span className="journey-stage-badge">CURRENT STAGE: {currentJourney.name}</span>
+            <span className="journey-stage-badge">{currentJourney.name}</span>
             <h3 className="journey-banner-title">{currentJourney.headline}</h3>
           </div>
           <p className="journey-banner-desc">{currentJourney.detail}</p>
@@ -127,19 +127,19 @@ export default function ActionJourneySection() {
           <div className="scheme-action-card">
             <div className="scheme-action-card-header">
               <div>
-                <span className="demo-label-pill">DEMO DATA // ILLUSTRATIVE SCHEME</span>
+                <span className="demo-label-pill">EXAMPLE</span>
                 <h3 className="scheme-action-title">National Post-Matric Higher Education Scholarship</h3>
                 <span className="scheme-ministry-tag">Ministry of Social Justice & Empowerment</span>
               </div>
               <div className="scheme-matched-badge">
                 <CheckCircle2 size={16} />
-                <span>MATCHED (98%)</span>
+                <span>MEETS THE RULES</span>
               </div>
             </div>
 
             {/* Why You Match Checklist */}
             <div className="action-card-section">
-              <span className="card-section-label">WHY YOU MATCH STATUTORY CRITERIA:</span>
+              <span className="card-section-label">WHY IT FITS</span>
               <div className="criteria-checklist">
                 <div className="criteria-row">
                   <span className="criteria-check">✓</span>
@@ -147,11 +147,11 @@ export default function ActionJourneySection() {
                 </div>
                 <div className="criteria-row">
                   <span className="criteria-check">✓</span>
-                  <span className="criteria-text"><strong>Location Criterion:</strong> Domicile verified within Telangana jurisdiction</span>
+                  <span className="criteria-text"><strong>Location Criterion:</strong> Lives in Telangana</span>
                 </div>
                 <div className="criteria-row">
                   <span className="criteria-check">✓</span>
-                  <span className="criteria-text"><strong>Academic Criterion:</strong> Admitted to accredited full-time PG curriculum</span>
+                  <span className="criteria-text"><strong>Academic Criterion:</strong> Enrolled in a full-time course after Class 10</span>
                 </div>
               </div>
             </div>
@@ -159,15 +159,15 @@ export default function ActionJourneySection() {
             {/* Document Readiness Gauge Bar */}
             <div className="action-card-section">
               <div className="gauge-header">
-                <span className="card-section-label">DOCUMENT READINESS SCORE:</span>
-                <span className="gauge-score">4 / 5 PROOFS READY (80%)</span>
+                <span className="card-section-label">DOCUMENTS</span>
+                <span className="gauge-score">3 OF 4 READY</span>
               </div>
               <div className="gauge-progress-track">
-                <div className="gauge-progress-fill" style={{ width: '80%' }} />
+                <div className="gauge-progress-fill" style={{ width: '75%' }} />
               </div>
               <div className="gauge-caption">
                 <AlertCircle size={13} style={{ color: 'var(--brass-gold)' }} />
-                <span>1 missing certificate required before official portal submission.</span>
+                <span>One certificate is still missing.</span>
               </div>
             </div>
 
@@ -194,7 +194,7 @@ export default function ActionJourneySection() {
             {/* Crucial Institutional Disclaimer */}
             <div className="portal-disclaimer-note">
               <ShieldCheck size={14} style={{ color: 'var(--brass-gold)', flexShrink: 0 }} />
-              <span>Application continues on the official government portal. Saarthi provides readiness auditing and verification guidance.</span>
+              <span>You apply on the official site. Saarthi helps you prepare.</span>
             </div>
           </div>
 
@@ -202,7 +202,7 @@ export default function ActionJourneySection() {
           <div className="document-readiness-card">
             <div className="readiness-card-header">
               <div>
-                <span className="readiness-kicker">SECTION 06 // DOCUMENT READINESS</span>
+                <span className="readiness-kicker">DOCUMENT CHECK</span>
                 <h3 className="readiness-title">ELIGIBLE DOES NOT MEAN READY.</h3>
               </div>
               <div className="readiness-score-box">
@@ -212,7 +212,7 @@ export default function ActionJourneySection() {
             </div>
 
             <p className="readiness-desc">
-              Saarthi audits your documents against departmental checklist rules so you know what is ready, what is expired, and what needs issuance.
+              Saarthi compares your documents with each scheme's list, so you know what is ready, expired or missing.
             </p>
 
             {/* Interactive Document Checklist */}
@@ -220,8 +220,8 @@ export default function ActionJourneySection() {
               <div className="doc-check-row ready">
                 <div className="doc-status-icon">✓</div>
                 <div className="doc-info">
-                  <div className="doc-name">Aadhaar Card (e-KYC Verified)</div>
-                  <div className="doc-sub">DBT active · Mobile linked · UIDAI verified</div>
+                  <div className="doc-name">Aadhaar card</div>
+                  <div className="doc-sub">In your locker</div>
                 </div>
                 <span className="doc-pill ready-pill">READY</span>
               </div>
@@ -230,7 +230,7 @@ export default function ActionJourneySection() {
                 <div className="doc-status-icon">✓</div>
                 <div className="doc-info">
                   <div className="doc-name">Annual Income Certificate</div>
-                  <div className="doc-sub">Tehsildar issued · Valid through March 2027</div>
+                  <div className="doc-sub">Valid until March 2027</div>
                 </div>
                 <span className="doc-pill ready-pill">READY</span>
               </div>
@@ -239,7 +239,7 @@ export default function ActionJourneySection() {
                 <div className="doc-status-icon">✓</div>
                 <div className="doc-info">
                   <div className="doc-name">State Domicile / Residence Proof</div>
-                  <div className="doc-sub">MeeSeva / Revenue record confirmed</div>
+                  <div className="doc-sub">In your locker</div>
                 </div>
                 <span className="doc-pill ready-pill">READY</span>
               </div>
@@ -248,7 +248,7 @@ export default function ActionJourneySection() {
                 <div className="doc-status-icon warning">○</div>
                 <div className="doc-info">
                   <div className="doc-name">Institution Bonafide Certificate</div>
-                  <div className="doc-sub">Pending upload from academic registrar</div>
+                  <div className="doc-sub">Ask your college office</div>
                 </div>
                 <span className="doc-pill action-pill">ACTION NEEDED</span>
               </div>
@@ -260,15 +260,15 @@ export default function ActionJourneySection() {
                 <FileText size={18} style={{ color: 'var(--seal-vermillion)' }} />
               </div>
               <div>
-                <div className="action-box-title">NEXT ACTION: Upload College Bonafide</div>
+                <div className="action-box-title">NEXT: GET THE COLLEGE CERTIFICATE</div>
                 <div className="action-box-desc">
-                  Download the official 1-page institution template directly from Saarthi's document guidance locker to get attested.
+                  Ask your college for a bonafide certificate, then upload it.
                 </div>
               </div>
             </div>
 
             <div className="readiness-footer-quote">
-              "Saarthi turns opaque administrative rejection risks into a clear, completed checklist."
+              A short checklist before you apply can save a second trip.
             </div>
           </div>
         </div>

@@ -37,7 +37,7 @@
   gap: 12px;
   padding: 10px 14px;
   border-radius: 8px;
-  color: rgba(255,255,255,0.55);
+  color: rgba(255,255,255,0.72);
   text-decoration: none;
   font-size: 14px;
   font-weight: 500;
@@ -60,7 +60,7 @@
   padding-top: 16px;
   border-top: 1px solid rgba(255,255,255,0.06);
   font-size: 0.75rem;
-  color: rgba(255,255,255,0.4);
+  color: rgba(255,255,255,0.65);
 }
 
 .ops-main {
@@ -83,7 +83,7 @@
 
 .ops-page-subtitle {
   font-size: 14px;
-  color: rgba(255,255,255,0.45);
+  color: rgba(255,255,255,0.68);
   margin: 0;
 }
 
@@ -108,7 +108,7 @@
 
 .ops-kpi-label {
   font-size: 12px;
-  color: rgba(255,255,255,0.45);
+  color: rgba(255,255,255,0.68);
   text-transform: uppercase;
   letter-spacing: 0.5px;
   margin-bottom: 8px;
@@ -271,7 +271,7 @@
 }
 .ops-timeline-item.inactive::before { background: rgba(255,255,255,0.2); }
 .ops-timeline-version { font-family: var(--font-mono); font-size: 14px; font-weight: 700; color: #e8c547; }
-.ops-timeline-date { font-size: 12px; color: rgba(255,255,255,0.4); margin-top: 2px; }
+.ops-timeline-date { font-size: 12px; color: rgba(255,255,255,0.65); margin-top: 2px; }
 
 .ops-diff { background: rgba(0,0,0,0.3); border-radius: 8px; padding: 16px; font-family: var(--font-mono); font-size: 13px; }
 .ops-diff-old { color: #f87171; text-decoration: line-through; opacity: 0.7; }
@@ -298,7 +298,7 @@
   padding: 12px 20px;
   font-size: 14px;
   font-weight: 500;
-  color: rgba(255,255,255,0.45);
+  color: rgba(255,255,255,0.68);
   cursor: pointer;
   border-bottom: 2px solid transparent;
   background: none;
@@ -308,18 +308,72 @@
 
 .ops-field-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 16px; }
 .ops-field { padding: 12px; background: rgba(255,255,255,0.02); border-radius: 8px; }
-.ops-field-label { font-size: 11px; color: rgba(255,255,255,0.4); text-transform: uppercase; margin-bottom: 4px; }
+.ops-field-label { font-size: 11px; color: rgba(255,255,255,0.65); text-transform: uppercase; margin-bottom: 4px; }
 .ops-field-value { font-size: 14px; color: rgba(255,255,255,0.85); }
 
 /* ============================================ */
 /* RESPONSIVE — Operations Portal               */
 /* ============================================ */
+.ops-main { min-width: 0; }
+.ops-row { display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 10px; }
+.ops-filters { display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 1rem; }
+.ops-filters > input { flex: 1 1 260px; }
+.ops-filters > select { flex: 0 1 240px; }
+.ops-btn-icon { display: inline-flex; align-items: center; gap: 6px; }
+.ops-login-card h1 { color: #f0f0f0; font-size: 24px; margin-bottom: 4px; }
+.ops-login-card .subtitle { color: rgba(255,255,255,0.68); font-size: 14px; margin-bottom: 24px; }
+.ops-login-page { padding: 1rem; }
+.ops-tabs { overflow-x: auto; }
+.ops-tab { white-space: nowrap; }
+.ops-json {
+  margin: 0;
+  padding: 12px;
+  max-height: 320px;
+  overflow: auto;
+  background: rgba(0,0,0,0.3);
+  border: 1px solid rgba(255,255,255,0.1);
+  border-radius: 6px;
+  color: rgba(255,255,255,0.85);
+  font-size: 12px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.ops-json.proposed { border-color: rgba(74,222,128,0.35); color: #bbf7d0; }
+.ops-diff-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr)); gap: 16px; margin-bottom: 12px; }
+.ops-hub {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px;
+  border: 1px solid rgba(255,255,255,0.1);
+  border-radius: 8px;
+  color: #f0f0f0;
+}
+.ops-hub:hover { border-color: #e8c547; }
+.ops-hub strong { display: block; font-size: 14px; }
+.ops-hub small { color: rgba(255,255,255,0.65); font-size: 12px; }
+.ops-modal {
+  position: fixed;
+  inset: 0;
+  z-index: 2000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1rem;
+  background: rgba(0,0,0,0.7);
+}
+.ops-modal > * { width: 100%; max-width: 480px; background: #111b30; }
+
 @media (max-width: 1024px) {
   .ops-mobile-header {
     display: flex !important;
   }
   .ops-layout {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto 1fr;
+  }
+  .ops-grid-2 {
+    grid-template-columns: minmax(0, 1fr);
   }
   .ops-sidebar {
     position: fixed;
@@ -335,6 +389,8 @@
   }
   .ops-main {
     padding: 1rem;
+    max-height: none;
+    min-width: 0;
   }
 }
 
