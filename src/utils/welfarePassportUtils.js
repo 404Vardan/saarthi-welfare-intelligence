@@ -169,7 +169,8 @@ export const sectionOfField = field =>
 export function analyzeMissingSchemeAttributes(evaluations = [], profile = {}) {
   const fieldToSchemes = new Map();
 
-  evaluations.forEach(ev => {
+  // An answer only matters where the other rules do not already rule the scheme out
+  evaluations.filter(ev => ev.status === 'insufficient_data').forEach(ev => {
     // Check rule breakdown for insufficient_data
     const missingRules = (ev.ruleBreakdown || []).filter(r => r.status === 'insufficient_data' || r.isMissingData);
 

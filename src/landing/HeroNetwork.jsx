@@ -145,11 +145,11 @@ export default function HeroNetwork() {
       { id: 'dept_agri', label: 'Min. Agriculture', sub: 'PM-KISAN Mandate', x: 0.32, y: 0.22, type: 'department', radius: 9 },
       { id: 'dept_soc', label: 'Min. Social Justice', sub: 'Scholarships & Welfare', x: 0.68, y: 0.20, type: 'department', radius: 9 },
       { id: 'dept_rural', label: 'Rural Development', sub: 'PMAY-G / MGNREGS', x: 0.18, y: 0.40, type: 'department', radius: 9 },
-      { id: 'dept_health', label: 'Health & Family Welfare', sub: 'Ayushman Bharat', x: 0.82, y: 0.38, type: 'department', radius: 9 },
+      { id: 'dept_health', label: 'Min. Health', sub: 'Ayushman Bharat', x: 0.82, y: 0.38, type: 'department', radius: 9 },
 
       // Schemes (Orbiting)
       { id: 'sch_kisan', label: 'PM-KISAN', sub: 'Income Support · ₹6,000/yr', x: 0.36, y: 0.36, type: 'scheme', radius: 12, matched: true },
-      { id: 'sch_postmatric', label: 'Post-Matric Scholarship', sub: 'Higher Education Support', x: 0.64, y: 0.36, type: 'scheme', radius: 12, matched: true },
+      { id: 'sch_postmatric', label: 'Scholarship', sub: 'Higher Education Support', x: 0.64, y: 0.36, type: 'scheme', radius: 12, matched: true },
       { id: 'sch_ayushman', label: 'Ayushman Bharat', sub: 'Healthcare Cover · ₹5 Lakh', x: 0.70, y: 0.58, type: 'scheme', radius: 12, matched: true },
       { id: 'sch_vishwakarma', label: 'PM Vishwakarma', sub: 'Artisan Credit & Toolkit', x: 0.30, y: 0.64, type: 'scheme', radius: 11, matched: false },
 
@@ -318,7 +318,8 @@ export default function HeroNetwork() {
         let fillColor = 'rgba(255, 255, 255, 0.08)';
         let strokeColor = 'rgba(255, 255, 255, 0.2)';
         let textColor = 'rgba(226, 232, 240, 0.85)';
-        let showLabel = width > 520 || node.type === 'citizen' || node.type === 'action';
+        // Rule and document names only fit side by side on a wide canvas
+        let showLabel = node.type === 'action' || (width > 520 && node.type !== 'citizen' && (width > 900 || !['rule', 'doc'].includes(node.type)));
 
         if (node.type === 'citizen') {
           // Central citizen node

@@ -209,6 +209,12 @@ test('a scheme with a condition the passport cannot check is never reported as f
   assert.equal(statusOf('farmer', 'pmmsy-006'), 'partially_verified');
   assert.equal(statusOf('farmer', 'pm-kisan-001'), 'eligible');
 });
+test('cash totals leave out tax deductions, discounts and repeated listings', () => {
+  assert.equal(cashBenefit({ benefitAmount: 'Tax Deduction up to ₹2,00,000 & Monthly Annuity' }).annual, 0);
+  assert.equal(cashBenefit({ benefitAmount: '₹1,50,000 price discount subsidy' }).oneTime, 0);
+  assert.equal(cashBenefit({ schemeId: 'housing-sbm-toilet-grant-170', benefitAmount: '₹12,000 cash grant' }).oneTime, 0);
+  assert.equal(cashBenefit({ benefitAmount: '₹1,000 / month' }).annual, 12000);
+});
 test('known conditions apply to database rows and are safe to apply twice', () => {
   const bundled = canonicalSeedSchemes.find(s => s.id === 'pm-ujjwala-018');
   assert.deepEqual(withKnownConditions(bundled), bundled);

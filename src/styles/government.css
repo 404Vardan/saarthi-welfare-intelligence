@@ -89,7 +89,7 @@
 
 @media (max-width: 1024px) {
   .gov-grid-2 {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 
@@ -101,7 +101,7 @@
     display: flex !important;
   }
   .gov-shell {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
   .gov-sidebar {
     position: fixed;
@@ -146,7 +146,8 @@
 .gov-bad { color: #FF9C85; font-weight: 600; }
 .gov-warn { color: #E2C275; font-weight: 600; }
 .gov-figure { font-size: 1.6rem; font-weight: 700; color: #FFFFFF; }
-.gov-table-wrap { overflow-x: auto; }
+.gov-table-wrap {
+  position: relative; overflow-x: auto; }
 .gov-row {
   display: flex;
   justify-content: space-between;

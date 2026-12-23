@@ -88,7 +88,7 @@ export default function OpsLogin() {
           )}
 
           <button type="submit" className="ops-btn ops-btn-primary" disabled={loading} style={{ width: '100%', padding: '11px' }}>
-            {loading ? 'Authenticating...' : 'Sign In to Operations'}
+            {loading ? 'Signing in…' : 'Sign in'}
           </button>
         </form>
 
