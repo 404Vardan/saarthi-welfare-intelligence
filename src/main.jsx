@@ -29,11 +29,11 @@ ReactDOM.createRoot(document.getElementById('root')).render(
       <BrowserRouter>
         <ToastProvider>
           <LanguageProvider>
-            <AuthProvider>
-              <SchemeProvider>
+            <SchemeProvider>
+              <AuthProvider>
                 <App />
-              </SchemeProvider>
-            </AuthProvider>
+              </AuthProvider>
+            </SchemeProvider>
           </LanguageProvider>
         </ToastProvider>
       </BrowserRouter>

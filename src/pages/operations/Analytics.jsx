@@ -1,204 +1,110 @@
-import React from 'react';
-import {
-  TrendingUp,
-  Users,
-  CheckCircle2,
-  FileCheck2,
-  Send,
-  ThumbsUp,
-  ThumbsDown,
-  BarChart3,
-  ArrowRight
-} from 'lucide-react';
+import React, { useCallback, useEffect, useState } from 'react';
+import { ThumbsDown, ThumbsUp } from 'lucide-react';
+import { supabase } from '../../api/supabaseClient';
 import { useAuth } from '../../context/AuthContext';
+import { EmptyState, ErrorNote, SampleDataNote } from '../../components/common/PageStates';
+
+const SAMPLE = {
+  stats: { accounts: 240, completedProfiles: 186, withDocuments: 121, withApplications: 74, applications: 112, feedbackPositive: 31, feedbackTotal: 38 },
+  feedback: [
+    { id: 's1', context_title: 'PM-KISAN', sentiment: 'positive', comment: 'The reasons were easy to follow.' },
+    { id: 's2', context_title: 'Post-Matric Scholarship', sentiment: 'negative', comment: 'I was not sure which certificate was needed.' }
+  ]
+};
+
+const percent = (part, whole) => (whole ? `${Math.round((part / whole) * 100)}%` : '—');
 
 export default function OpsAnalytics() {
-  const { feedbackList } = useAuth();
+  const { isDemo } = useAuth();
+  const [data, setData] = useState(null);
+  const [error, setError] = useState(null);
 
-  const funnelSteps = [
-    { label: 'Platform Visitors', count: 14820, pct: '100%', subtext: 'Unique monthly visitors' },
-    { label: 'Registered Signups', count: 8450, pct: '57.0%', subtext: 'Visitor-to-Account conversion' },
-    { label: 'Completed Profiles', count: 6890, pct: '81.5%', subtext: 'Activation rate (Passport filled)' },
-    { label: 'Eligibility Checks Run', count: 18240, pct: '264%', subtext: 'Engagement (2.6 checks/user)' },
-    { label: 'Documents Uploaded', count: 9340, pct: '64.2%', subtext: 'Locker readiness adoption' },
-    { label: 'Applications Submitted', count: 4120, pct: '59.8%', subtext: 'Matched entitlement conversion' }
+  const load = useCallback(async () => {
+    setError(null);
+    if (isDemo) return setData(SAMPLE);
+    const [stats, feedback] = await Promise.all([
+      supabase.rpc('platform_stats'),
+      supabase.from('feedbacks').select('id, context_title, sentiment, reason, comment, created_at').order('created_at', { ascending: false }).limit(10)
+    ]);
+    const failure = stats.error || feedback.error;
+    if (failure) return setError(`Analytics could not be loaded: ${failure.message}`);
+    return setData({ stats: stats.data, feedback: feedback.data || [] });
+  }, [isDemo]);
+
+  useEffect(() => { load(); }, [load]);
+
+  const s = data?.stats;
+  const funnel = s && [
+    { label: 'Created an account', count: s.accounts },
+    { label: 'Completed the core profile', count: s.completedProfiles },
+    { label: 'Added a document', count: s.withDocuments },
+    { label: 'Applied for a scheme', count: s.withApplications }
   ];
-
-  const totalFeedbackCount = (feedbackList?.length || 0) + 1284;
-  const positiveCount = (feedbackList?.filter(f => f.sentiment === 'positive').length || 0) + 1021;
-  const negativeCount = totalFeedbackCount - positiveCount;
 
   return (
     <div>
-      <header className="ops-page-header" style={{ marginBottom: '1.5rem' }}>
-        <div>
-          <h1 className="ops-page-title">Platform Telemetry & Conversion Analytics</h1>
-          <p className="ops-page-subtitle">
-            Funnel conversion velocity, user activation ratios, and continuous citizen feedback intelligence.
-          </p>
-        </div>
+      <header className="ops-page-header">
+        <h1 className="ops-page-title">Usage Analytics</h1>
+        <p className="ops-page-subtitle">How far citizens get, from creating an account to applying.</p>
       </header>
 
-      {/* Core Startup KPI Strip */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '14px', marginBottom: '2rem' }}>
-        <div className="card" style={{ padding: '1.25rem 1.5rem', borderTop: '4px solid var(--ledger-green)' }}>
-          <div style={{ fontSize: '11px', color: 'var(--slate)', textTransform: 'uppercase' }}>Activation Rate</div>
-          <div style={{ fontFamily: 'var(--font-mono)', fontSize: '1.8rem', fontWeight: 700, color: 'var(--ledger-green)', marginTop: '2px' }}>
-            81.5%
-          </div>
-          <div style={{ fontSize: '0.75rem', color: 'var(--slate)', marginTop: '4px' }}>
-            Completed Profiles / Signups
-          </div>
-        </div>
+      {isDemo && <SampleDataNote />}
+      <ErrorNote message={error} onRetry={load} />
+      {!data && !error && <p className="ops-page-subtitle">Loading analytics…</p>}
 
-        <div className="card" style={{ padding: '1.25rem 1.5rem', borderTop: '4px solid var(--brass-gold)' }}>
-          <div style={{ fontSize: '11px', color: 'var(--slate)', textTransform: 'uppercase' }}>Eligibility Engagement</div>
-          <div style={{ fontFamily: 'var(--font-mono)', fontSize: '1.8rem', fontWeight: 700, color: 'var(--brass-gold)', marginTop: '2px' }}>
-            2.65x
-          </div>
-          <div style={{ fontSize: '0.75rem', color: 'var(--slate)', marginTop: '4px' }}>
-            Rule Evaluations per Active User
-          </div>
-        </div>
-
-        <div className="card" style={{ padding: '1.25rem 1.5rem', borderTop: '4px solid var(--seal-vermillion)' }}>
-          <div style={{ fontSize: '11px', color: 'var(--slate)', textTransform: 'uppercase' }}>Application Conversion</div>
-          <div style={{ fontFamily: 'var(--font-mono)', fontSize: '1.8rem', fontWeight: 700, color: 'var(--seal-vermillion)', marginTop: '2px' }}>
-            59.8%
-          </div>
-          <div style={{ fontSize: '0.75rem', color: 'var(--slate)', marginTop: '4px' }}>
-            Applications / Eligible Matches
-          </div>
-        </div>
-
-        <div className="card" style={{ padding: '1.25rem 1.5rem', borderTop: '4px solid var(--ink-navy)' }}>
-          <div style={{ fontSize: '11px', color: 'var(--slate)', textTransform: 'uppercase' }}>Citizen Satisfaction</div>
-          <div style={{ fontFamily: 'var(--font-mono)', fontSize: '1.8rem', fontWeight: 700, color: 'var(--ink-navy)', marginTop: '2px' }}>
-            79.5% 👍
-          </div>
-          <div style={{ fontSize: '0.75rem', color: 'var(--slate)', marginTop: '4px' }}>
-            Positive Recommendation Rating
-          </div>
-        </div>
-      </div>
-
-      {/* User Journey Funnel */}
-      <div className="card" style={{ padding: '1.75rem', marginBottom: '2rem' }}>
-        <h3 style={{ fontFamily: 'var(--font-display)', color: 'var(--ink-navy)', marginBottom: '1.25rem' }}>
-          End-to-End User Conversion Funnel
-        </h3>
-
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-          {funnelSteps.map((step, idx) => (
-            <div key={idx} style={{ background: 'var(--paper)', padding: '12px 16px', borderRadius: '6px', border: '1px solid var(--border)' }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '6px' }}>
-                <span style={{ fontWeight: 600, color: 'var(--ink-navy)', fontSize: '0.92rem' }}>
-                  {idx + 1}. {step.label}
-                </span>
-                <div style={{ fontFamily: 'var(--font-mono)', fontWeight: 700, color: 'var(--ink-navy)' }}>
-                  {step.count.toLocaleString('en-IN')} <span style={{ color: 'var(--slate)', fontWeight: 400, fontSize: '0.8rem' }}>({step.pct})</span>
-                </div>
+      {s && (
+        <>
+          <div className="stats-grid">
+            {[
+              ['Profile completion', percent(s.completedProfiles, s.accounts), 'of accounts'],
+              ['Reached an application', percent(s.withApplications, s.accounts), 'of accounts'],
+              ['Applications', s.applications.toLocaleString('en-IN'), 'submitted in total'],
+              ['Helpful feedback', percent(s.feedbackPositive, s.feedbackTotal), `of ${s.feedbackTotal} responses`]
+            ].map(([label, value, hint]) => (
+              <div key={label} className="stat-card">
+                <span className="stat-label">{label}</span>
+                <span className="stat-value">{value}</span>
+                <span style={{ fontSize: '0.75rem', color: 'var(--slate)' }}>{hint}</span>
               </div>
-
-              <div style={{ width: '100%', height: '6px', background: 'var(--border)', borderRadius: '3px', overflow: 'hidden' }}>
-                <div
-                  style={{
-                    height: '100%',
-                    width: `${Math.min(100, (step.count / funnelSteps[0].count) * 100)}%`,
-                    background: 'var(--seal-vermillion)'
-                  }}
-                />
-              </div>
-
-              <div style={{ fontSize: '0.75rem', color: 'var(--slate)', marginTop: '4px' }}>
-                {step.subtext}
-              </div>
-            </div>
-          ))}
-        </div>
-      </div>
-
-      {/* Citizen Feedback Intelligence Hub */}
-      <div className="card" style={{ padding: '1.75rem' }}>
-        <h3 style={{ fontFamily: 'var(--font-display)', color: 'var(--ink-navy)', marginBottom: '1rem' }}>
-          Citizen Feedback & Complaint Analytics
-        </h3>
-
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1.5rem' }}>
-          <div style={{ background: 'var(--paper)', padding: '1.25rem', borderRadius: '6px', border: '1px solid var(--border)' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px' }}>
-              <div>
-                <div style={{ fontSize: '11px', color: 'var(--slate)', textTransform: 'uppercase' }}>Total Citizen Reviews</div>
-                <div style={{ fontFamily: 'var(--font-mono)', fontSize: '1.5rem', fontWeight: 700, color: 'var(--ink-navy)' }}>
-                  {totalFeedbackCount.toLocaleString('en-IN')}
-                </div>
-              </div>
-              <div style={{ textAlign: 'right' }}>
-                <div style={{ color: 'var(--ledger-green)', fontWeight: 700, fontSize: '0.9rem' }}>👍 {positiveCount} Positive</div>
-                <div style={{ color: 'var(--seal-vermillion)', fontWeight: 700, fontSize: '0.9rem' }}>👎 {negativeCount} Issues</div>
-              </div>
-            </div>
+            ))}
           </div>
 
-          <div style={{ background: 'var(--paper)', padding: '1.25rem', borderRadius: '6px', border: '1px solid var(--border)' }}>
-            <div style={{ fontWeight: 600, color: 'var(--ink-navy)', fontSize: '0.88rem', marginBottom: '8px' }}>
-              Top Reported Friction Areas:
-            </div>
-            <ul style={{ paddingLeft: '1.2rem', margin: 0, fontSize: '0.82rem', color: 'var(--slate)', lineHeight: 1.6 }}>
-              <li>1. Missing State/District Localized Schemes (34%)</li>
-              <li>2. Complex Document Tehsildar Verification Requirements (28%)</li>
-              <li>3. Eligibility Rule Ambiguity on Landholding (21%)</li>
-              <li>4. Bank Branch DBT Seeding Delays (17%)</li>
-            </ul>
-          </div>
-        </div>
-
-        {/* Live Incoming Reviews Stream */}
-        <div style={{ marginTop: '1.5rem', paddingTop: '1.25rem', borderTop: '1px solid var(--border)' }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px' }}>
-            <h4 style={{ margin: 0, fontFamily: 'var(--font-display)', color: 'var(--ink-navy)', fontSize: '1rem' }}>
-              Recent Citizen Review Submissions ({feedbackList?.length || 0} New)
-            </h4>
-            <span style={{ fontSize: '0.72rem', color: 'var(--brass-gold)', fontFamily: 'var(--font-mono)', fontWeight: 600 }}>
-              ● LIVE TELEMETRY
-            </span>
-          </div>
-
-          {feedbackList && feedbackList.length > 0 ? (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-              {feedbackList.slice(0, 5).map((fb, idx) => (
-                <div key={idx} style={{ padding: '10px 14px', background: 'var(--paper)', borderRadius: '4px', border: '1px solid var(--border)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px' }}>
-                  <div>
-                    <span style={{ fontWeight: 600, fontSize: '0.85rem', color: 'var(--ink-navy)', marginRight: '8px' }}>
-                      {fb.contextTitle || fb.contextId || 'Scheme Match'}
-                    </span>
-                    <span style={{ fontSize: '0.75rem', color: 'var(--slate)' }}>
-                      ({fb.reason || 'General evaluation'})
-                    </span>
-                    {fb.comment && (
-                      <p style={{ margin: '4px 0 0 0', fontSize: '0.78rem', color: 'var(--ink-navy)', fontStyle: 'italic' }}>
-                        "{fb.comment}"
-                      </p>
-                    )}
+          <section className="card" style={{ marginBottom: '1.5rem' }}>
+            <h3 style={{ marginBottom: '1rem' }}>From account to application</h3>
+            <div style={{ display: 'grid', gap: '14px' }}>
+              {funnel.map(step => (
+                <div key={step.label}>
+                  <div className="ops-row" style={{ fontSize: '0.9rem', marginBottom: '6px' }}>
+                    <span style={{ fontWeight: 600 }}>{step.label}</span>
+                    <span style={{ fontFamily: 'var(--font-mono)' }}>{step.count.toLocaleString('en-IN')} ({percent(step.count, s.accounts)})</span>
                   </div>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                    <span style={{ fontSize: '0.78rem', fontWeight: 700, color: fb.sentiment === 'positive' ? 'var(--ledger-green)' : 'var(--seal-vermillion)' }}>
-                      {fb.sentiment === 'positive' ? '👍 Helpful' : '👎 Reported Issue'}
-                    </span>
-                    <span style={{ fontSize: '0.7rem', color: 'var(--slate)', fontFamily: 'var(--font-mono)' }}>
-                      {fb.timestamp ? new Date(fb.timestamp).toLocaleTimeString() : 'Recent'}
-                    </span>
+                  <div style={{ height: '8px', background: 'var(--paper-dark)', borderRadius: '4px' }}>
+                    <div style={{ height: '100%', borderRadius: '4px', width: s.accounts ? `${(step.count / s.accounts) * 100}%` : 0, background: 'var(--ink-navy)' }} />
                   </div>
                 </div>
               ))}
             </div>
-          ) : (
-            <div style={{ textAlign: 'center', padding: '1.25rem', background: 'var(--paper)', borderRadius: '4px', border: '1px dashed var(--border)', fontSize: '0.82rem', color: 'var(--slate)' }}>
-              No incoming citizen feedback recorded yet in this session. Submit reviews on recommendation cards or scheme details to view them here.
+          </section>
+
+          <section className="card">
+            <h3 style={{ marginBottom: '1rem' }}>Latest feedback</h3>
+            {data.feedback.length === 0 && <EmptyState title="No feedback yet">Citizens can rate recommendations and answers.</EmptyState>}
+            <div style={{ display: 'grid', gap: '10px' }}>
+              {data.feedback.map(f => (
+                <div key={f.id} style={{ display: 'flex', gap: '12px', padding: '10px 14px', background: 'var(--paper)', border: '1px solid var(--border)', borderRadius: '4px' }}>
+                  {f.sentiment === 'positive'
+                    ? <ThumbsUp size={16} color="var(--ledger-green)" aria-label="Helpful" style={{ flexShrink: 0, marginTop: '3px' }} />
+                    : <ThumbsDown size={16} color="var(--seal-vermillion)" aria-label="Not helpful" style={{ flexShrink: 0, marginTop: '3px' }} />}
+                  <div>
+                    <strong style={{ fontSize: '0.88rem' }}>{f.context_title || 'General'}</strong>
+                    <p style={{ margin: 0, fontSize: '0.85rem' }}>{f.comment || f.reason || 'No comment'}</p>
+                  </div>
+                </div>
+              ))}
             </div>
-          )}
-        </div>
-      </div>
+          </section>
+        </>
+      )}
     </div>
   );
 }

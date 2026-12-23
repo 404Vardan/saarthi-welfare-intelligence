@@ -150,6 +150,17 @@ CREATE TABLE verification_queue (
   created_at TIMESTAMPTZ DEFAULT NOW()
 );
 
+-- The policies below check admin rights; rbac_migration.sql adds the policies of this table
+CREATE TABLE IF NOT EXISTS user_roles (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id UUID NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
+  role TEXT NOT NULL CHECK (role IN ('citizen', 'government', 'admin')),
+  assigned_by UUID,
+  assigned_at TIMESTAMPTZ DEFAULT NOW(),
+  created_at TIMESTAMPTZ DEFAULT NOW(),
+  UNIQUE(user_id, role)
+);
+
 -- ============================================================
 -- 7. SECURE RLS POLICIES (RBAC Enforced)
 -- ============================================================

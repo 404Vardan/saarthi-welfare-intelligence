@@ -42,7 +42,7 @@ export class WelfareKnowledgeGraph {
 
     // 1. Citizen Primary Node
     const citizenId = citizen?.id || 'citizen_primary';
-    graph.addNode(citizenId, 'CITIZEN', citizen?.name || 'Primary Citizen', {
+    graph.addNode(citizenId, 'CITIZEN', citizen?.full_name || citizen?.name || 'Primary Citizen', {
       age: citizen?.age,
       gender: citizen?.gender,
       occupation: citizen?.occupation,
@@ -72,10 +72,9 @@ export class WelfareKnowledgeGraph {
       if (!docMap.has(docId)) {
         docMap.set(docId, true);
         graph.addNode(docId, 'DOCUMENT', docName, {
-          verified: typeof doc === 'object' ? doc.verified : true,
-          digilocker: true
+          verified: typeof doc === 'object' && doc.status === 'verified'
         });
-        graph.addEdge(citizenId, docId, 'POSSESSES', { verified: true });
+        graph.addEdge(citizenId, docId, 'POSSESSES');
       }
     });
 

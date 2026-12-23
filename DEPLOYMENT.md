@@ -44,9 +44,14 @@ VITE_SUPABASE_ANON_KEY=eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...
 
 Execute the SQL migration scripts in order in your **Supabase SQL Editor**:
 
-1. `migration.sql`: Core schema (profiles, applications, documents, household_members).
-2. `rbac_migration.sql`: RBAC roles (`citizen`, `government`, `admin`), triggers for auto-assigning citizen roles on signup, and Row-Level Security policies.
-3. `registry_migration.sql`: Scheme registry tables, versions, sources, and verification queues.
+> `migration.sql` **drops and recreates** the core tables. Run it only on a new project. On an existing database, start at the first script you have not applied; `security_integrity_migration.sql` and everything after it can be run again safely.
+
+1. `migration.sql`: Core schema (profiles, applications, documents, household_members) and seed data.
+2. `registry_migration.sql`: Scheme registry tables, versions, sources, and verification queues.
+3. `rbac_migration.sql`: RBAC roles (`citizen`, `government`, `admin`), automatic citizen role on signup, and audit log table.
+4. `security_integrity_migration.sql`: Row-Level Security without recursion, document and application tamper protection, private storage, audit RPC.
+5. `passport_attributes_migration.sql`: Extended Welfare Passport columns.
+6. `app_integrity_migration.sql`: Catalogue ids for applications and saved schemes, feedback, registry publishing, and user administration.
 
 ---
 
@@ -64,9 +69,15 @@ supabase link --project-ref your-project-ref
 
 # Set Gemini API Key secret on the remote Supabase project
 supabase secrets set GEMINI_API_KEY=your_gemini_api_key_here
+# Optional: pin a model (default: gemini-flash-latest)
+# supabase secrets set GEMINI_MODEL=your_model_name
 
 # Deploy the Edge Function
 supabase functions deploy ask-saarthi
+
+# Copy the current rule engine next to the function, then deploy server-side evaluation
+npm run sync:engine
+supabase functions deploy evaluate-eligibility
 ```
 
 ---
@@ -77,7 +88,7 @@ supabase functions deploy ask-saarthi
 1. Connect your GitHub repository `404Vardan/saarthi-welfare-intelligence`.
 2. Set Build Command: `npm run build`
 3. Set Output Directory: `dist`
-4. Set Environment Variables (`VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`, `VITE_GEMINI_API_KEY`).
+4. Set Environment Variables (`VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`).
 5. Click **Deploy**.
 
 ### Option B: Local Production Build Test

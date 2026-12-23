@@ -86,3 +86,9 @@
   --z-toast: 600;
   --z-tooltip: 700;
 }
+
+/* Brass is too pale to read on paper; light surfaces use a darker shade of it */
+:root { --success-forest: var(--ledger-green); }
+.app-shell,
+.ops-layout .card,
+.login-light { --brass-gold: #7D611C; }

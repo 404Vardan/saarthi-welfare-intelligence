@@ -1,132 +1,102 @@
-import React, { useState, useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { SchemesData } from '../../api/schemesData';
-import {
-  Users,
-  ShieldCheck,
-  Activity,
-  BarChart3,
-  CheckCircle2,
-  AlertTriangle,
-  PlusCircle,
-  FileText,
-  Clock,
-  ArrowRight
-} from 'lucide-react';
+import { Activity, BarChart3, ClipboardList, PlusCircle, Users } from 'lucide-react';
+import { supabase } from '../../api/supabaseClient';
+import { AuditAPI } from '../../api/auditApi';
+import { SchemeRegistryAPI } from '../../api/registryApi';
+import { useAuth } from '../../context/AuthContext';
+import { useSchemes } from '../../context/SchemeContext';
+import { EmptyState, ErrorNote } from '../../components/common/PageStates';
+import { formatAuditDetails } from './AuditLogs';
+
+const HUBS = [
+  { to: '/operations/users', label: 'Users and roles', hint: 'Who can access which portal', icon: Users },
+  { to: '/operations/registry', label: 'Scheme registry', hint: 'Browse and revise schemes', icon: ClipboardList },
+  { to: '/operations/analytics', label: 'Usage analytics', hint: 'From sign-up to application', icon: BarChart3 },
+  { to: '/operations/system-health', label: 'System health', hint: 'Database and engine checks', icon: Activity }
+];
 
 export default function OpsDashboard() {
-  const [schemeCount, setSchemeCount] = useState(105);
+  const { isDemo } = useAuth();
+  const { schemes } = useSchemes();
+  const [data, setData] = useState({ pending: null, stats: null, events: null });
+  const [error, setError] = useState(null);
 
   useEffect(() => {
-    async function load() {
-      const all = await SchemesData.fetchAllSchemes();
-      if (all) setSchemeCount(all.length);
-    }
-    load();
-  }, []);
+    let active = true;
+    const stats = isDemo ? Promise.resolve(null) : supabase.rpc('platform_stats').then(({ data: d, error: e }) => {
+      if (e) throw new Error(e.message);
+      return d;
+    });
+    Promise.allSettled([SchemeRegistryAPI.fetchVerificationQueue('PENDING'), stats, AuditAPI.fetch(5)]).then(([queue, platform, events]) => {
+      if (!active) return;
+      setData({ pending: queue.value?.length ?? null, stats: platform.value ?? null, events: events.value ?? [] });
+      setError([queue, platform, events].find(r => r.status === 'rejected')?.reason?.message || null);
+    });
+    return () => { active = false; };
+  }, [isDemo]);
+
+  const live = value => (isDemo ? 'Live only' : value === undefined || value === null ? '—' : value.toLocaleString('en-IN'));
+  const kpis = [
+    { label: 'Schemes in the registry', value: schemes.length, hint: `${schemes.filter(s => s.government_level === 'state').length} state, ${schemes.filter(s => s.government_level !== 'state').length} central`, color: 'text-green' },
+    { label: 'Proposals to review', value: data.pending ?? '—', hint: isDemo ? 'Illustrative proposals' : 'Awaiting a decision', color: 'text-amber' },
+    { label: 'Accounts', value: live(data.stats?.accounts), hint: 'Registered users', color: 'text-blue', small: isDemo },
+    { label: 'Applications', value: live(data.stats?.applications), hint: 'Submitted through Saarthi', color: 'text-gold', small: isDemo }
+  ];
 
   return (
     <div>
-      <header className="ops-page-header" style={{ marginBottom: '1.5rem' }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px' }}>
-          <div>
-            <h1 className="ops-page-title">Platform Operator Command Center</h1>
-            <p className="ops-page-subtitle">
-              Live governance of policy registries, RBAC permissions, system health, and citizen conversion funnels.
-            </p>
-          </div>
-          <div style={{ display: 'flex', gap: '8px' }}>
-            <Link to="/operations/add-scheme" className="btn btn-primary btn-sm" style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-              <PlusCircle size={14} /> Ingest Scheme
-            </Link>
-            <Link to="/operations/system-health" className="btn btn-secondary btn-sm" style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-              <Activity size={14} /> System Health (99.98%)
-            </Link>
-          </div>
+      <header className="ops-page-header ops-row">
+        <div>
+          <h1 className="ops-page-title">Operations</h1>
+          <p className="ops-page-subtitle">Registry, access and platform status at a glance.</p>
         </div>
+        <Link to="/operations/add-scheme" className="btn btn-primary btn-sm"><PlusCircle size={14} /> Add scheme</Link>
       </header>
 
-      {/* KPI Overview Strip */}
-      <div className="ops-kpi-strip" style={{ marginBottom: '1.5rem' }}>
-        <div className="ops-kpi-card">
-          <div className="ops-kpi-label">Active Schemes Ingested</div>
-          <div className="ops-kpi-value text-green">{schemeCount}</div>
-          <span style={{ fontSize: '10px', color: 'rgba(255,255,255,0.4)', fontFamily: 'var(--font-mono)' }}>100+ Verified Gazette Rules</span>
-        </div>
+      <ErrorNote message={error} />
 
-        <div className="ops-kpi-card">
-          <div className="ops-kpi-label">Registered Citizens</div>
-          <div className="ops-kpi-value text-blue">8,450</div>
-          <span style={{ fontSize: '10px', color: 'rgba(255,255,255,0.4)', fontFamily: 'var(--font-mono)' }}>81.5% Profile Activation</span>
-        </div>
-
-        <div className="ops-kpi-card">
-          <div className="ops-kpi-label">Applications Routed</div>
-          <div className="ops-kpi-value text-amber">4,120</div>
-          <span style={{ fontSize: '10px', color: 'rgba(255,255,255,0.4)', fontFamily: 'var(--font-mono)' }}>Across 28 States & UTs</span>
-        </div>
-
-        <div className="ops-kpi-card">
-          <div className="ops-kpi-label">Platform Health Score</div>
-          <div className="ops-kpi-value text-green">99.98%</div>
-          <span style={{ fontSize: '10px', color: 'var(--ledger-green)', fontFamily: 'var(--font-mono)' }}>All APIs Operational</span>
-        </div>
+      <div className="ops-kpi-strip">
+        {kpis.map(k => (
+          <div key={k.label} className="ops-kpi-card">
+            <div className="ops-kpi-label">{k.label}</div>
+            <div className={`ops-kpi-value ${k.color}`} style={k.small ? { fontSize: '18px', lineHeight: '42px', opacity: 0.7 } : undefined}>{k.value}</div>
+            <div className="ops-page-subtitle" style={{ fontSize: '12px' }}>{k.hint}</div>
+          </div>
+        ))}
       </div>
 
-      {/* Grid 2 */}
       <div className="ops-grid-2">
-        {/* Recent Audit Stream */}
-        <div className="ops-card">
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1rem' }}>
-            <h3 style={{ margin: 0 }}>🛡️ Recent Privileged Audit Actions</h3>
-            <Link to="/operations/audit-logs" style={{ color: '#e8c547', fontSize: '0.8rem', textDecoration: 'none' }}>
-              Full Audit Trail →
-            </Link>
+        <section className="ops-card">
+          <div className="ops-row" style={{ marginBottom: '1rem' }}>
+            <h3 style={{ margin: 0, padding: 0, border: 0 }}>Recent actions</h3>
+            <Link to="/operations/audit-logs" style={{ color: '#e8c547', fontSize: '0.8rem' }}>Audit log →</Link>
           </div>
-
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-            {[
-              { actor: 'ADMIN Vardan', action: 'PM-KISAN rule version 3.1 ➔ 3.2 incremented', time: '16:42 IST' },
-              { actor: 'VERIFIER Dr. Verma', action: 'Approved Gujarat MA Yojana revision v1.2', time: '14:15 IST' },
-              { actor: 'ADMIN Vardan', action: 'Assigned GOVERNMENT role to dm-varanasi@up.gov.in', time: '11:30 IST' },
-              { actor: 'SYSTEM EDGE', action: 'Rotated Gemini AI proxy secrets token', time: 'Yesterday' }
-            ].map((ev, idx) => (
-              <div key={idx} style={{ padding: '10px 12px', background: 'rgba(255,255,255,0.03)', borderRadius: '4px', border: '1px solid rgba(255,255,255,0.06)' }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.82rem', marginBottom: '2px' }}>
-                  <strong style={{ color: '#e8c547' }}>{ev.actor}</strong>
-                  <span style={{ fontSize: '10px', color: 'rgba(255,255,255,0.4)', fontFamily: 'var(--font-mono)' }}>{ev.time}</span>
+          {data.events?.length === 0 && <EmptyState title="No actions yet">Publishing, reviews and role changes appear here.</EmptyState>}
+          <div style={{ display: 'grid', gap: '10px' }}>
+            {(data.events || []).map(e => (
+              <div key={e.id} className="ops-field">
+                <div className="ops-row">
+                  <strong style={{ color: '#e8c547', fontSize: '0.82rem' }}>{e.action.replace(/_/g, ' ')}</strong>
+                  <span className="ops-page-subtitle" style={{ fontSize: '11px' }}>{new Date(e.createdAt).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' })}</span>
                 </div>
-                <div style={{ fontSize: '0.8rem', color: 'rgba(255,255,255,0.7)' }}>{ev.action}</div>
+                <div className="ops-field-value" style={{ fontSize: '0.8rem', overflowWrap: 'anywhere' }}>{formatAuditDetails(e.details) || e.entityId}</div>
               </div>
             ))}
           </div>
-        </div>
+        </section>
 
-        {/* Core Administrative Modules */}
-        <div className="ops-card">
-          <h3 style={{ margin: '0 0 1rem 0' }}>⚡ Quick Management Hubs</h3>
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
-            <Link to="/operations/users" className="ops-btn ops-btn-ghost" style={{ textAlign: 'left', textDecoration: 'none', padding: '12px' }}>
-              <div style={{ fontWeight: 600, color: 'white' }}>👥 Users & Roles</div>
-              <div style={{ fontSize: '0.72rem', color: 'rgba(255,255,255,0.4)', marginTop: '2px' }}>RBAC Management</div>
-            </Link>
-
-            <Link to="/operations/registry" className="ops-btn ops-btn-ghost" style={{ textAlign: 'left', textDecoration: 'none', padding: '12px' }}>
-              <div style={{ fontWeight: 600, color: 'white' }}>📋 Scheme Registry</div>
-              <div style={{ fontSize: '0.72rem', color: 'rgba(255,255,255,0.4)', marginTop: '2px' }}>100+ Active Policies</div>
-            </Link>
-
-            <Link to="/operations/analytics" className="ops-btn ops-btn-ghost" style={{ textAlign: 'left', textDecoration: 'none', padding: '12px' }}>
-              <div style={{ fontWeight: 600, color: 'white' }}>📊 Telemetry Funnel</div>
-              <div style={{ fontSize: '0.72rem', color: 'rgba(255,255,255,0.4)', marginTop: '2px' }}>Startup Conversion</div>
-            </Link>
-
-            <Link to="/operations/system-health" className="ops-btn ops-btn-ghost" style={{ textAlign: 'left', textDecoration: 'none', padding: '12px' }}>
-              <div style={{ fontWeight: 600, color: 'white' }}>🖥️ System Health</div>
-              <div style={{ fontSize: '0.72rem', color: 'rgba(255,255,255,0.4)', marginTop: '2px' }}>Latency & Uptime</div>
-            </Link>
+        <section className="ops-card">
+          <h3>Go to</h3>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))', gap: '10px' }}>
+            {HUBS.map(({ to, label, hint, icon: Icon }) => (
+              <Link key={to} to={to} className="ops-hub">
+                <Icon size={16} color="#e8c547" />
+                <span><strong>{label}</strong><small>{hint}</small></span>
+              </Link>
+            ))}
           </div>
-        </div>
+        </section>
       </div>
     </div>
   );
