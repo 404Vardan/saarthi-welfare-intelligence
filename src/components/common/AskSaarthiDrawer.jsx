@@ -1,194 +1,70 @@
-import React, { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { Bot, X, Send, Sparkles, ChevronRight } from 'lucide-react';
+import React, { useEffect, useRef, useState } from 'react';
+import { useLocation } from 'react-router-dom';
+import { ChevronRight, Send, Sparkles, X } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
-import { GeminiAPI } from '../../api/geminiApi';
+import { useAssistant } from '../../utils/useAssistant';
 
 export default function AskSaarthiDrawer() {
-  const navigate = useNavigate();
-  const { profile, evaluations, documents } = useAuth();
+  const { pathname } = useLocation();
+  const { evaluations } = useAuth();
   const [isOpen, setIsOpen] = useState(false);
-  const [messages, setMessages] = useState([
-    {
-      sender: 'assistant',
-      text: `Namaste ${profile?.full_name?.split(' ')[0] || 'Citizen'}! I am Saarthi, your welfare intelligence assistant. What entitlement questions can I help you resolve today?`
-    }
-  ]);
   const [input, setInput] = useState('');
-  const [isTyping, setIsTyping] = useState(false);
+  const { greeting, messages, busy, send } = useAssistant();
+  const end = useRef(null);
 
-  const eligibleSchemes = evaluations.filter(e => e.status === 'eligible');
-  const missingDocs = documents.filter(d => d.status === 'pending');
+  useEffect(() => { end.current?.scrollIntoView?.({ block: 'nearest' }); }, [messages, busy, isOpen]);
 
-  const quickQuestions = [
-    { label: `Why do I qualify for ${eligibleSchemes.length} schemes?`, text: 'Why do I qualify for my matched schemes?' },
-    { label: 'What document is missing in my locker?', text: 'Which documents are currently missing for my top schemes?' },
-    { label: 'How does PM-KISAN installment work?', text: 'Explain the PM-KISAN installment schedule and criteria.' },
-  ];
+  // The full assistant page has its own conversation
+  if (pathname === '/citizen/assistant') return null;
 
-  const handleSendQuestion = async (text) => {
-    const userQ = text || input;
-    if (!userQ.trim()) return;
+  const top = evaluations.find(e => e.status === 'eligible');
+  const suggestions = [
+    'Which schemes do I qualify for?',
+    'Which documents am I missing?',
+    top && `Why do I qualify for ${top.schemeName}?`
+  ].filter(Boolean);
 
-    const newMsgs = [...messages, { sender: 'user', text: userQ }];
-    setMessages(newMsgs);
-    setInput('');
-    setIsTyping(true);
-
-    const reply = await GeminiAPI.generateWelfareGuidance(userQ, profile, eligibleSchemes, missingDocs);
-    setIsTyping(false);
-    setMessages(prev => [...prev, { sender: 'assistant', text: reply }]);
+  const submit = e => {
+    e.preventDefault();
+    if (send(input)) setInput('');
   };
 
   return (
     <>
-      {/* Floating Trigger Button */}
-      <button
-        onClick={() => setIsOpen(!isOpen)}
-        style={{
-          position: 'fixed',
-          bottom: '24px',
-          right: '24px',
-          background: 'var(--ink-navy)',
-          color: 'var(--paper)',
-          border: '2px solid var(--brass-gold)',
-          borderRadius: '30px',
-          padding: '12px 20px',
-          display: 'flex',
-          alignItems: 'center',
-          gap: '8px',
-          fontWeight: 600,
-          fontSize: '0.9rem',
-          boxShadow: '0 8px 24px rgba(11, 31, 58, 0.25)',
-          cursor: 'pointer',
-          zIndex: 1500,
-          transition: 'transform 0.2s'
-        }}
-        onMouseEnter={e => e.currentTarget.style.transform = 'scale(1.04)'}
-        onMouseLeave={e => e.currentTarget.style.transform = 'scale(1)'}
-      >
-        <Sparkles size={16} color="var(--brass-gold)" />
+      <button type="button" className="ask-fab" onClick={() => setIsOpen(open => !open)} aria-expanded={isOpen}>
+        <Sparkles size={18} color="#C4A252" />
         <span>Ask Saarthi</span>
       </button>
 
-      {/* Slide-out Drawer */}
       {isOpen && (
-        <div
-          style={{
-            position: 'fixed',
-            bottom: '80px',
-            right: '24px',
-            width: '380px',
-            maxHeight: '520px',
-            height: '80vh',
-            background: '#FFFDF9',
-            border: '2px solid var(--ink-navy)',
-            borderRadius: '8px',
-            boxShadow: '0 16px 48px rgba(0,0,0,0.2)',
-            display: 'flex',
-            flexDirection: 'column',
-            zIndex: 1600,
-            overflow: 'hidden'
-          }}
-        >
-          {/* Drawer Header */}
-          <div style={{ background: 'var(--ink-navy)', color: 'white', padding: '14px 16px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-              <div className="brand-seal-mark" style={{ width: '22px', height: '22px', fontSize: '11px' }}>S</div>
-              <div>
-                <div style={{ fontWeight: 600, fontSize: '0.95rem' }}>Ask Saarthi</div>
-                <div style={{ fontSize: '0.7rem', color: 'var(--brass-gold)', fontFamily: 'var(--font-mono)' }}>Grounded AI Welfare Assistant</div>
-              </div>
+        <section className="ask-panel" aria-label="Ask Saarthi" onKeyDown={e => e.key === 'Escape' && setIsOpen(false)}>
+          <div style={{ background: 'var(--ink-navy)', color: 'white', padding: '12px 16px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+            <strong>Ask Saarthi</strong>
+            <button type="button" onClick={() => setIsOpen(false)} aria-label="Close assistant" style={{ background: 'none', border: 'none', color: 'white', cursor: 'pointer', padding: '6px' }}><X size={18} /></button>
+          </div>
+
+          <div className="chat-messages" style={{ padding: '14px', gap: '10px' }} aria-live="polite">
+            <div className="chat-message ai">{greeting}</div>
+            {messages.map(m => <div key={m.id} className={`chat-message ${m.sender}`} style={{ whiteSpace: 'pre-wrap' }}>{m.text}</div>)}
+            {busy && <div className="chat-message ai">Checking…</div>}
+            <div ref={end} />
+          </div>
+
+          {messages.length === 0 && (
+            <div style={{ padding: '8px 12px', display: 'grid', gap: '6px' }}>
+              {suggestions.map(q => (
+                <button key={q} type="button" className="btn btn-outline btn-sm" style={{ justifyContent: 'space-between', textAlign: 'left', whiteSpace: 'normal' }} onClick={() => send(q)}>
+                  {q} <ChevronRight size={12} style={{ flexShrink: 0 }} />
+                </button>
+              ))}
             </div>
-            <button
-              onClick={() => setIsOpen(false)}
-              style={{ background: 'none', border: 'none', color: 'white', cursor: 'pointer' }}
-            >
-              <X size={18} />
-            </button>
-          </div>
+          )}
 
-          {/* Messages Area */}
-          <div style={{ flex: 1, overflowY: 'auto', padding: '14px', display: 'flex', flexDirection: 'column', gap: '10px' }}>
-            {messages.map((m, idx) => (
-              <div
-                key={idx}
-                style={{
-                  alignSelf: m.sender === 'user' ? 'flex-end' : 'flex-start',
-                  maxWidth: '85%',
-                  padding: '10px 14px',
-                  borderRadius: '6px',
-                  fontSize: '0.85rem',
-                  lineHeight: 1.45,
-                  background: m.sender === 'user' ? 'var(--ink-navy)' : 'var(--paper)',
-                  color: m.sender === 'user' ? 'white' : 'var(--ink-navy)',
-                  border: m.sender === 'user' ? 'none' : '1px solid var(--border)'
-                }}
-              >
-                {m.text}
-              </div>
-            ))}
-            {isTyping && (
-              <div style={{ alignSelf: 'flex-start', background: 'var(--paper)', color: 'var(--slate)', padding: '8px 12px', borderRadius: '6px', fontSize: '0.8rem', fontStyle: 'italic' }}>
-                Saarthi is formulating guidance...
-              </div>
-            )}
-          </div>
-
-          {/* Quick Questions */}
-          <div style={{ padding: '8px 12px', background: 'var(--paper)', borderTop: '1px solid var(--border)', display: 'flex', flexDirection: 'column', gap: '6px' }}>
-            <div style={{ fontSize: '10px', color: 'var(--slate)', textTransform: 'uppercase', fontFamily: 'var(--font-mono)', fontWeight: 700 }}>
-              Suggested Inquiries:
-            </div>
-            {quickQuestions.map((q, idx) => (
-              <button
-                key={idx}
-                onClick={() => handleSendQuestion(q.text)}
-                style={{
-                  background: '#FFFDF9',
-                  border: '1px solid var(--border)',
-                  borderRadius: '4px',
-                  padding: '6px 8px',
-                  textAlign: 'left',
-                  fontSize: '0.75rem',
-                  color: 'var(--ink-navy)',
-                  cursor: 'pointer',
-                  display: 'flex',
-                  justifyContent: 'space-between',
-                  alignItems: 'center'
-                }}
-              >
-                <span>{q.label}</span>
-                <ChevronRight size={12} color="var(--slate)" />
-              </button>
-            ))}
-          </div>
-
-          {/* Input Bar */}
-          <div style={{ padding: '10px 12px', borderTop: '1px solid var(--border)', display: 'flex', gap: '6px', background: '#FFFDF9' }}>
-            <input
-              type="text"
-              placeholder="Ask about schemes, criteria, rules..."
-              value={input}
-              onChange={e => setInput(e.target.value)}
-              onKeyDown={e => e.key === 'Enter' && handleSendQuestion()}
-              style={{
-                flex: 1,
-                padding: '8px 10px',
-                border: '1px solid var(--border)',
-                borderRadius: '4px',
-                fontSize: '0.85rem'
-              }}
-            />
-            <button
-              onClick={() => handleSendQuestion()}
-              className="btn btn-primary btn-sm"
-              style={{ padding: '8px 12px' }}
-            >
-              <Send size={14} />
-            </button>
-          </div>
-        </div>
+          <form onSubmit={submit} style={{ padding: '10px 12px', borderTop: '1px solid var(--border)', display: 'flex', gap: '6px' }}>
+            <input type="text" className="form-input" aria-label="Your question" placeholder="Ask about a scheme or document" autoFocus value={input} onChange={e => setInput(e.target.value)} />
+            <button type="submit" className="btn btn-primary btn-sm" aria-label="Send" disabled={busy || !input.trim()}><Send size={14} /></button>
+          </form>
+        </section>
       )}
     </>
   );

@@ -1,66 +1,63 @@
-import React, { useState, useEffect } from 'react';
-import { useParams, Link } from 'react-router-dom';
-import { SchemesData } from '../../api/schemesData';
-import { SchemeRegistryAPI } from '../../api/registryApi';
-import { CheckCircle2, Clock, GitCommit, FileText, ArrowRight, ShieldCheck, Plus, ExternalLink } from 'lucide-react';
+import React, { useEffect, useState } from 'react';
+import { Link, useParams } from 'react-router-dom';
+import { Plus } from 'lucide-react';
+import { SchemesData, nextRuleVersion, parseRules } from '../../api/schemesData';
+import { AuditAPI } from '../../api/auditApi';
+import { useSchemes } from '../../context/SchemeContext';
+import { useToast } from '../../components/common/ToastNotification';
+import { formatLabel } from '../../utils/profileUtils';
+import { EmptyState } from '../../components/common/PageStates';
 
 export default function OpsSchemeDetail() {
   const { id } = useParams();
-  const [scheme, setScheme] = useState(null);
+  const { schemes, loading, refreshSchemes } = useSchemes();
+  const { showToast } = useToast();
+  const scheme = schemes.find(s => s.id === id || s.scheme_code?.toLowerCase() === id?.toLowerCase());
   const [activeTab, setActiveTab] = useState('overview'); // 'overview' | 'rules' | 'propose'
+  const [changeSummary, setChangeSummary] = useState('');
+  const [sourceRef, setSourceRef] = useState('');
+  const [rulesJson, setRulesJson] = useState('');
+  const [saving, setSaving] = useState(false);
 
-  // Propose rule revision form state
-  const [newVersion, setNewVersion] = useState('v1.1');
-  const [changeSummary, setChangeSummary] = useState('Updated annual income eligibility ceiling as per latest gazette amendment');
-  const [rulesJson, setRulesJson] = useState('{\n  "income_limit": 250000,\n  "income_type": "household",\n  "occupation": ["farmer"],\n  "land_ownership": ["below_2_acres", "2_to_5_acres"],\n  "bank_account_required": true\n}');
-  const [sourceRef, setSourceRef] = useState('Ministry Gazette Notification No. 104/2026');
-  const [toast, setToast] = useState('');
-
+  // Start editing from the rules in force, and again after each publish
   useEffect(() => {
-    async function load() {
-      const all = await SchemesData.fetchAllSchemes();
-      const found = all.find(s => s.id === id || s.scheme_code?.toLowerCase() === id?.toLowerCase());
-      if (found) {
-        setScheme(found);
-        setRulesJson(JSON.stringify(found.rules || {}, null, 2));
-      }
-    }
-    load();
-  }, [id]);
+    if (scheme) setRulesJson(JSON.stringify(scheme.ast_rules || {}, null, 2));
+  }, [scheme?.id, scheme?.rule_version]);
 
-  const handleProposeRevision = async (e) => {
+  const parsed = parseRules(rulesJson);
+  const unchanged = Boolean(parsed.ast) && JSON.stringify(parsed.ast) === JSON.stringify(scheme?.ast_rules);
+
+  const handlePublish = async (e) => {
     e.preventDefault();
-    let parsed = {};
+    setSaving(true);
     try {
-      parsed = JSON.parse(rulesJson);
-    } catch {
-      alert('Invalid JSON syntax in rules field.');
-      return;
-    }
-
-    try {
-      const updated = await SchemesData.updateSchemeVersion(scheme.id, {
-        rules: parsed
-      }, changeSummary);
-
-      setScheme(updated);
-      setToast(`✓ Rule Revision ${updated.rule_version} published to master registry with audit trail!`);
-      setTimeout(() => setToast(''), 4000);
-      setActiveTab('overview');
+      const updated = await SchemesData.updateSchemeVersion(scheme.id, { ast_rules: parsed.ast }, changeSummary.trim());
+      await AuditAPI.log('PUBLISH_RULE_VERSION', 'schemes', updated.scheme_code, {
+        from: scheme.rule_version, to: updated.rule_version, summary: changeSummary.trim(), source: sourceRef.trim()
+      });
+      await refreshSchemes();
+      showToast(`${updated.scheme_code} is now on rule ${updated.rule_version}.`, 'success');
+      setChangeSummary('');
+      setSourceRef('');
+      setActiveTab('rules');
     } catch (err) {
-      alert('Error updating version: ' + err.message);
+      showToast(`The revision was not published: ${err.message}`, 'error');
+    } finally {
+      setSaving(false);
     }
   };
 
   if (!scheme) {
-    return <div style={{ padding: '2rem', textAlign: 'center' }}>Loading scheme registry details...</div>;
+    return loading
+      ? <p className="ops-page-subtitle">Loading scheme…</p>
+      : <EmptyState title="Scheme not found" action={<Link to="/operations/registry" className="btn btn-primary btn-sm">Back to the registry</Link>}>No scheme has the id “{id}”.</EmptyState>;
   }
 
   return (
     <div>
       <header className="ops-page-header" style={{ marginBottom: '1.5rem' }}>
-        <Link to="/operations/registry" style={{ color: 'var(--slate)', fontSize: '13px', textDecoration: 'none', display: 'inline-block', marginBottom: '8px' }}>
-          ← Back to Master Scheme Registry
+        <Link to="/operations/registry" style={{ color: 'rgba(255,255,255,0.65)', fontSize: '13px', textDecoration: 'none', display: 'inline-block', marginBottom: '8px' }}>
+          ← Scheme registry
         </Link>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '12px' }}>
           <div>
@@ -76,7 +73,7 @@ export default function OpsSchemeDetail() {
 
             <h1 className="ops-page-title" style={{ margin: '4px 0 8px 0' }}>{scheme.official_name || scheme.name}</h1>
             <p className="ops-page-subtitle">
-              {scheme.ministry} · {scheme.state === 'All-India' ? 'Central Scheme' : `${scheme.state} State`}
+              {scheme.ministry} · {scheme.state === 'All-India' ? 'All India' : scheme.state}
             </p>
           </div>
 
@@ -86,67 +83,62 @@ export default function OpsSchemeDetail() {
               className="btn btn-primary btn-sm"
               style={{ display: 'flex', alignItems: 'center', gap: '4px' }}
             >
-              <Plus size={14} /> Propose Rule Revision
+              <Plus size={14} /> Revise rules
             </button>
           </div>
         </div>
       </header>
 
-      {toast && (
-        <div style={{ background: 'rgba(31,122,77,0.1)', color: 'var(--ledger-green)', padding: '12px 16px', borderRadius: '4px', border: '1px solid rgba(31,122,77,0.3)', marginBottom: '1.5rem', fontWeight: 600 }}>
-          {toast}
-        </div>
-      )}
-
       {/* Tabs */}
-      <div style={{ display: 'flex', gap: '8px', marginBottom: '1.5rem', borderBottom: '1px solid var(--border)', paddingBottom: '8px' }}>
+      <div style={{ display: 'flex', gap: '8px', marginBottom: '1.5rem', flexWrap: 'wrap' }}>
         <button
           className={`filter-chip ${activeTab === 'overview' ? 'active' : ''}`}
           onClick={() => setActiveTab('overview')}
         >
-          Administrative Overview
+          Overview
         </button>
         <button
           className={`filter-chip ${activeTab === 'rules' ? 'active' : ''}`}
           onClick={() => setActiveTab('rules')}
         >
-          Active Rule AST Specification
+          Rules in force
         </button>
         <button
           className={`filter-chip ${activeTab === 'propose' ? 'active' : ''}`}
           onClick={() => setActiveTab('propose')}
         >
-          Propose Policy Revision
+          Revise rules
         </button>
       </div>
 
       {/* Tab 1: Overview */}
       {activeTab === 'overview' && (
-        <div style={{ display: 'grid', gridTemplateColumns: '1.2fr 0.8fr', gap: '1.5rem' }}>
+        <div className="ops-grid-2">
           <div className="card" style={{ padding: '1.75rem' }}>
             <h3 style={{ fontFamily: 'var(--font-display)', color: 'var(--ink-navy)', marginBottom: '1rem' }}>
-              Programme Entitlement Summary
+              About this scheme
             </h3>
             <p style={{ color: 'var(--slate)', fontSize: '0.9rem', lineHeight: 1.6, marginBottom: '1.5rem' }}>
-              {scheme.description || 'Statutory entitlement benefit verified against official primary gazette notification.'}
+              {scheme.description || 'No description recorded.'}
             </p>
 
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px', background: 'var(--paper)', padding: '1.25rem', borderRadius: '6px', border: '1px solid var(--border)' }}>
-              <div><strong>Financial Quantum:</strong> {scheme.benefit}</div>
-              <div><strong>Category:</strong> <span style={{ textTransform: 'capitalize' }}>{scheme.category}</span></div>
-              <div><strong>Government Level:</strong> <span style={{ textTransform: 'capitalize' }}>{scheme.government_level}</span></div>
-              <div><strong>Target Beneficiary:</strong> {scheme.beneficiary_types?.join(', ') || 'Vulnerable Citizens'}</div>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '12px', background: 'var(--paper)', padding: '1.25rem', borderRadius: '6px', border: '1px solid var(--border)' }}>
+              <div><strong>Benefit:</strong> {scheme.benefit}</div>
+              <div><strong>Category:</strong> {formatLabel(scheme.category)}</div>
+              <div><strong>Government Level:</strong> {formatLabel(scheme.government_level)}</div>
+              <div><strong>Target Beneficiary:</strong> {scheme.beneficiary_types?.map(formatLabel).join(', ') || 'Not recorded'}</div>
             </div>
           </div>
 
           <div className="card" style={{ padding: '1.75rem' }}>
             <h3 style={{ fontFamily: 'var(--font-display)', color: 'var(--ink-navy)', marginBottom: '1rem' }}>
-              Gazette Provenance (Tier 1)
+              Source
             </h3>
             <div style={{ fontSize: '0.85rem', color: 'var(--slate)', lineHeight: 1.6 }}>
               <div><strong>Authority:</strong> {scheme.ministry}</div>
-              <div><strong>Provenance Tier:</strong> Primary Statutory Gazette</div>
-              <div><strong>Official Portal:</strong> <a href={scheme.official_url || '#'} target="_blank" rel="noreferrer" style={{ color: 'var(--seal-vermillion)' }}>{scheme.official_url || 'https://india.gov.in'}</a></div>
+              <div><strong>Rule coverage:</strong> {formatLabel((scheme.rule_completeness || 'VERIFIED').toLowerCase())}</div>
+              {scheme.change_note && <div><strong>Last change:</strong> {scheme.change_note}</div>}
+              <div style={{ overflowWrap: 'anywhere' }}><strong>Official portal:</strong> {scheme.official_url ? <a href={scheme.official_url} target="_blank" rel="noreferrer" style={{ color: 'var(--seal-vermillion)' }}>{scheme.official_url}</a> : 'Not recorded'}</div>
             </div>
           </div>
         </div>
@@ -156,10 +148,10 @@ export default function OpsSchemeDetail() {
       {activeTab === 'rules' && (
         <div className="card" style={{ padding: '1.75rem' }}>
           <h3 style={{ fontFamily: 'var(--font-display)', color: 'var(--ink-navy)', marginBottom: '8px' }}>
-            Active Rule AST Configuration (Rule {scheme.rule_version || 'v1.0'})
+            Rule {scheme.rule_version || 'v1.0'}
           </h3>
           <pre style={{ background: 'var(--paper)', padding: '1.25rem', borderRadius: '6px', border: '1px solid var(--border)', fontFamily: 'var(--font-mono)', fontSize: '0.85rem', overflowX: 'auto' }}>
-            {JSON.stringify(scheme.rules || scheme.ast_rules || {}, null, 2)}
+            {JSON.stringify(scheme.ast_rules || {}, null, 2)}
           </pre>
         </div>
       )}
@@ -167,33 +159,26 @@ export default function OpsSchemeDetail() {
       {/* Tab 3: Propose Revision */}
       {activeTab === 'propose' && (
         <div className="card" style={{ padding: '2rem' }}>
-          <h3 style={{ fontFamily: 'var(--font-display)', color: 'var(--ink-navy)', marginBottom: '8px' }}>
-            Propose Policy Version Increment
-          </h3>
-          <p style={{ color: 'var(--slate)', fontSize: '0.85rem', marginBottom: '1.5rem' }}>
-            Creating a revision will record an immutable policy version increment with an audit log.
+          <h3 style={{ marginBottom: '8px' }}>Publish rule {nextRuleVersion(scheme.rule_version)}</h3>
+          <p style={{ fontSize: '0.85rem', marginBottom: '1.5rem' }}>
+            Citizens are checked against the new rules as soon as you publish.
           </p>
 
-          <form onSubmit={handleProposeRevision}>
-            <div className="form-group" style={{ marginBottom: '1rem' }}>
-              <label className="form-label">Change Summary / Rationale</label>
-              <input
-                type="text"
-                className="form-input"
-                value={changeSummary}
-                onChange={e => setChangeSummary(e.target.value)}
-                required
-              />
+          <form onSubmit={handlePublish}>
+            <div className="form-group">
+              <label className="form-label" htmlFor="change-summary">What changes and why</label>
+              <input id="change-summary" type="text" className="form-input" value={changeSummary} onChange={e => setChangeSummary(e.target.value)} required />
             </div>
-
-            <div className="form-group" style={{ marginBottom: '1.5rem' }}>
-              <label className="form-label">Updated Rule JSON Configuration</label>
-              <textarea
-                className="form-input"
-                style={{ minHeight: '180px', fontFamily: 'var(--font-mono)', fontSize: '0.85rem', background: 'var(--paper)' }}
-                value={rulesJson}
-                onChange={e => setRulesJson(e.target.value)}
-              />
+            <div className="form-group">
+              <label className="form-label" htmlFor="source-ref">Official source</label>
+              <input id="source-ref" type="text" className="form-input" placeholder="Notification number or link" value={sourceRef} onChange={e => setSourceRef(e.target.value)} required />
+            </div>
+            <div className="form-group">
+              <label className="form-label" htmlFor="rules-json">Rules (JSON)</label>
+              <textarea id="rules-json" className="form-input" spellCheck={false} style={{ minHeight: '320px', fontFamily: 'var(--font-mono)', fontSize: '0.85rem' }} value={rulesJson} onChange={e => setRulesJson(e.target.value)} />
+              <p role="status" style={{ fontSize: '0.8rem', marginTop: '6px', color: parsed.error ? 'var(--seal-vermillion)' : 'var(--slate)' }}>
+                {parsed.error || (unchanged ? 'Same as the rules in force. Edit them to publish a revision.' : 'Rules are valid.')}
+              </p>
             </div>
 
             <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '10px' }}>
@@ -207,8 +192,9 @@ export default function OpsSchemeDetail() {
               <button
                 type="submit"
                 className="btn btn-primary btn-sm"
+                disabled={saving || Boolean(parsed.error) || unchanged}
               >
-                Publish Policy Revision →
+                {saving ? 'Publishing…' : 'Publish revision'}
               </button>
             </div>
           </form>

@@ -1,454 +1,197 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { SchemesData } from '../../api/schemesData';
+import { ArrowLeft, ArrowRight, Play, ShieldCheck } from 'lucide-react';
+import { SchemesData, parseRules } from '../../api/schemesData';
+import { AuditAPI } from '../../api/auditApi';
 import { EligibilityEngine } from '../../engine/eligibilityEngine';
-import {
-  PlusCircle,
-  FileText,
-  CheckCircle2,
-  AlertCircle,
-  Sparkles,
-  ArrowRight,
-  ArrowLeft,
-  ShieldCheck,
-  Play
-} from 'lucide-react';
+import { useSchemes } from '../../context/SchemeContext';
+import { useToast } from '../../components/common/ToastNotification';
+import { INDIAN_STATES_AND_UTS } from '../../utils/welfarePassportUtils';
+import { formatLabel } from '../../utils/profileUtils';
+import { evaluationStatus } from '../../utils/citizenStatus';
+import RuleList from '../../components/common/RuleList';
+
+const STEPS = ['Details', 'Rules and proofs', 'Test and publish'];
+const TYPES = ['direct_benefit', 'pension', 'scholarship', 'subsidy', 'insurance', 'loan', 'in_kind', 'service'];
+const OCCUPATIONS = ['farmer', 'salaried', 'self_employed', 'student', 'unemployed', 'retired', 'artisan', 'daily_wage', 'street_vendor', 'homemaker'];
+const LAND = ['none', 'below_2_acres', '2_to_5_acres', 'above_5_acres'];
+const EXAMPLE_RULES = JSON.stringify({ income_limit: 250000, income_type: 'household', occupation: ['farmer'], min_age: 18 }, null, 2);
+
+function Field({ label, id, wide, children }) {
+  return (
+    <div className="form-group" style={{ gridColumn: wide ? '1 / -1' : undefined, marginBottom: 0 }}>
+      <label className="form-label" htmlFor={id}>{label}</label>
+      {children}
+    </div>
+  );
+}
 
 export default function OpsAddScheme() {
   const navigate = useNavigate();
-  const [currentStep, setCurrentStep] = useState(1);
-  const [statusMessage, setStatusMessage] = useState('');
-
-  // Form Data
-  const [formData, setFormData] = useState({
-    scheme_code: '',
-    official_name: '',
-    short_name: '',
-    category: 'agriculture',
-    government_level: 'central',
-    state: 'All-India',
-    ministry: '',
-    department: 'Department of Welfare',
-    benefit: '₹6,000 / year direct cash transfer',
-    benefit_amount: '₹6,000',
-    type: 'direct_benefit',
-    description: '',
-    documents: 'Aadhaar Card, Land Record (7/12), Bank Passbook',
-    source_url: 'https://egazette.gov.in',
-    source_authority: 'Gazette of India Notification',
-    rulesJson: '{\n  "income_limit": 250000,\n  "income_type": "household",\n  "occupation": ["farmer"],\n  "land_ownership": ["below_2_acres", "2_to_5_acres", "above_5_acres"],\n  "bank_account_required": true\n}'
+  const { schemes, refreshSchemes } = useSchemes();
+  const { showToast } = useToast();
+  const [step, setStep] = useState(0);
+  const [saving, setSaving] = useState(false);
+  const [form, setForm] = useState({
+    scheme_code: '', short_name: '', official_name: '', ministry: '', category: 'agriculture', type: 'direct_benefit',
+    government_level: 'central', state: 'All-India', benefit: '', benefit_amount: '', description: '',
+    documents: 'Aadhaar Card, Bank Passbook', official_url: '', rulesJson: EXAMPLE_RULES
   });
+  const [person, setPerson] = useState({ age: 40, occupation: 'farmer', income_annual: 180000, land_ownership: 'below_2_acres', state: 'Gujarat' });
+  const categories = [...new Set(schemes.map(s => s.category).filter(Boolean))].sort();
 
-  const [jsonError, setJsonError] = useState('');
-  const [simProfile, setSimProfile] = useState({
-    full_name: 'Simulated Citizen',
-    occupation: 'farmer',
-    income_annual: 180000,
-    land_ownership: 'below_2_acres',
-    state: 'Gujarat',
-    bank_account: true
-  });
-  const [simResult, setSimResult] = useState(null);
+  const set = (field, value) => setForm(prev => ({ ...prev, [field]: value }));
+  const bind = field => ({ id: `scheme-${field}`, value: form[field], onChange: e => set(field, e.target.value) });
 
-  const handleChange = (field, value) => {
-    setFormData(prev => ({ ...prev, [field]: value }));
+  const parsed = parseRules(form.rulesJson);
+  const normalise = v => v.toLowerCase().replace(/[^a-z0-9]/g, '');
+  const codeTaken = form.scheme_code.trim() && schemes.some(s => normalise(s.scheme_code || '') === normalise(form.scheme_code));
+
+  const problems = [
+    !form.scheme_code.trim() ? 'Enter a scheme code.'
+      : codeTaken ? `The code ${form.scheme_code.trim().toUpperCase()} is already in the registry.`
+        : !form.official_name.trim() ? 'Enter the official title.'
+          : !form.ministry.trim() ? 'Enter the ministry or department.'
+            : !form.benefit.trim() ? 'Describe the benefit.'
+              : null,
+    parsed.error || (parsed.ast.rules.length === 0 ? 'Add at least one rule.' : null),
+    !/^https?:\/\/\S+\.\S+/.test(form.official_url.trim()) ? 'Enter the official web address, starting with https://.' : null
+  ];
+  const firstProblem = problems.findIndex(Boolean);
+
+  const draft = {
+    ...form,
+    scheme_code: form.scheme_code.trim().toUpperCase(),
+    official_name: form.official_name.trim(),
+    name: form.official_name.trim(),
+    short_name: form.short_name.trim() || form.scheme_code.trim().toUpperCase(),
+    ministry: form.ministry.trim(),
+    department: form.ministry.trim(),
+    benefit_amount: form.benefit_amount.trim() || form.benefit.trim(),
+    documents: form.documents.split(',').map(d => d.trim()).filter(Boolean),
+    official_url: form.official_url.trim(),
+    ast_rules: parsed.ast,
+    rules: {},
+    rule_version: 'v1.0'
   };
+  delete draft.rulesJson;
 
-  const handleJsonChange = (e) => {
-    const val = e.target.value;
-    setFormData(prev => ({ ...prev, rulesJson: val }));
-    try {
-      JSON.parse(val);
-      setJsonError('');
-    } catch (err) {
-      setJsonError('Invalid JSON syntax: ' + err.message);
-    }
-  };
+  const result = step === 2 && parsed.ast ? EligibilityEngine.evaluateScheme({ id: 'test', bank_account: true, ...person }, [], { id: 'draft', ...draft }, []) : null;
 
-  const handleRunSimulator = () => {
-    try {
-      const parsedRules = JSON.parse(formData.rulesJson);
-      const tempScheme = {
-        id: 'sim-scheme',
-        scheme_code: formData.scheme_code || 'TEMP-SCHEME',
-        name: formData.official_name || 'Simulated Scheme',
-        rules: parsedRules
-      };
-      const evalResult = EligibilityEngine.evaluateSingleScheme(simProfile, [], tempScheme);
-      setSimResult(evalResult);
-    } catch (err) {
-      alert('Cannot run simulator: ' + err.message);
-    }
-  };
-
-  const handleSubmit = async (e) => {
+  const handleSubmit = async e => {
     e.preventDefault();
-    if (jsonError) {
-      alert('Please fix JSON rule syntax errors before saving.');
+    // Enter inside an earlier step moves on instead of publishing
+    if (step < 2) {
+      if (problems[step]) showToast(problems[step], 'warning');
+      else setStep(step + 1);
       return;
     }
-
+    if (firstProblem >= 0) {
+      setStep(firstProblem);
+      showToast(problems[firstProblem], 'warning');
+      return;
+    }
+    setSaving(true);
     try {
-      let parsedRules = {};
-      try {
-        parsedRules = JSON.parse(formData.rulesJson);
-      } catch {
-        alert('Invalid JSON in rules field.');
-        return;
-      }
-
-      const docArray = formData.documents.split(',').map(d => d.trim()).filter(Boolean);
-
-      const newScheme = await SchemesData.addScheme({
-        scheme_code: formData.scheme_code.toUpperCase().trim(),
-        official_name: formData.official_name.trim(),
-        name: formData.official_name.trim(),
-        short_name: formData.short_name.trim() || formData.scheme_code.toUpperCase().trim(),
-        category: formData.category,
-        government_level: formData.government_level,
-        state: formData.state,
-        ministry: formData.ministry.trim(),
-        department: formData.department.trim(),
-        description: formData.description.trim(),
-        benefit: formData.benefit.trim(),
-        benefit_amount: formData.benefit_amount.trim(),
-        type: formData.type,
-        rules: parsedRules,
-        documents: docArray,
-        official_url: formData.source_url,
-        rule_version: 'v1.0',
-        status: 'active'
-      });
-
-      setStatusMessage('✓ Scheme successfully published to the master registry!');
-      setTimeout(() => navigate('/operations/registry'), 1500);
+      const saved = await SchemesData.addScheme(draft);
+      await AuditAPI.log('PUBLISH_SCHEME', 'schemes', saved.scheme_code, { title: saved.official_name, source: saved.official_url });
+      await refreshSchemes();
+      showToast(`${saved.scheme_code} is published.`, 'success');
+      navigate(`/operations/scheme/${saved.id}`);
     } catch (err) {
-      alert('Error saving scheme: ' + err.message);
+      showToast(`The scheme was not published: ${err.message}`, 'error');
+      setSaving(false);
     }
   };
+
+  const grid = { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(260px, 100%), 1fr))', gap: '16px' };
 
   return (
     <div>
-      <header className="ops-page-header" style={{ marginBottom: '1.5rem' }}>
-        <div>
-          <h1 className="ops-page-title">Ingest Statutory Welfare Programme</h1>
-          <p className="ops-page-subtitle">
-            Enter official gazette parameters, build deterministic AST rules, simulate against citizen profiles, and publish to registry.
-          </p>
-        </div>
+      <header className="ops-page-header">
+        <h1 className="ops-page-title">Add Scheme</h1>
+        <p className="ops-page-subtitle">Describe the scheme, write its rules, test them on a person, then publish.</p>
       </header>
 
-      {statusMessage && (
-        <div style={{ background: 'rgba(31,122,77,0.1)', color: 'var(--ledger-green)', padding: '14px 18px', borderRadius: '4px', border: '1px solid rgba(31,122,77,0.3)', marginBottom: '1.5rem', fontWeight: 600 }}>
-          {statusMessage}
-        </div>
-      )}
-
-      {/* Step Tabs */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '10px', marginBottom: '2rem' }}>
-        {[
-          { step: 1, label: '1. Administrative Dossier' },
-          { step: 2, label: '2. Rule Builder (AST)' },
-          { step: 3, label: '3. Simulator & Publish' }
-        ].map(item => (
-          <button
-            key={item.step}
-            type="button"
-            onClick={() => setCurrentStep(item.step)}
-            style={{
-              padding: '12px',
-              borderRadius: '4px',
-              border: `1px solid ${currentStep === item.step ? 'var(--seal-vermillion)' : 'var(--border)'}`,
-              background: currentStep === item.step ? '#FFFDF9' : 'var(--paper)',
-              fontWeight: 600,
-              fontSize: '0.88rem',
-              color: currentStep === item.step ? 'var(--seal-vermillion)' : 'var(--ink-navy)',
-              cursor: 'pointer'
-            }}
-          >
-            {item.label}
-          </button>
-        ))}
+      <div className="ops-tabs">
+        {STEPS.map((label, i) => {
+          const locked = firstProblem >= 0 && i > firstProblem;
+          return (
+            <button key={label} type="button" className={`ops-tab ${step === i ? 'active' : ''}`} aria-current={step === i ? 'step' : undefined} disabled={locked && i > step} style={locked && i > step ? { opacity: 0.5, cursor: 'not-allowed' } : undefined} onClick={() => setStep(i)}>
+              {i + 1}. {label}
+            </button>
+          );
+        })}
       </div>
 
-      <form onSubmit={handleSubmit}>
-        {/* STEP 1: ADMIN DOSSIER */}
-        {currentStep === 1 && (
-          <div className="card" style={{ padding: '2rem' }}>
-            <h3 style={{ fontFamily: 'var(--font-display)', color: 'var(--ink-navy)', marginBottom: '1.25rem' }}>
-              Core Administrative Metadata
-            </h3>
-
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px', marginBottom: '1.5rem' }}>
-              <div className="form-group">
-                <label className="form-label">Scheme Statutory Code</label>
-                <input
-                  type="text"
-                  className="form-input"
-                  placeholder="e.g. PM-KISAN, PM-JAY, GUJ-MA"
-                  value={formData.scheme_code}
-                  onChange={e => handleChange('scheme_code', e.target.value)}
-                  required
-                />
-              </div>
-
-              <div className="form-group">
-                <label className="form-label">Short Display Name</label>
-                <input
-                  type="text"
-                  className="form-input"
-                  placeholder="e.g. PM Kisan Samman"
-                  value={formData.short_name}
-                  onChange={e => handleChange('short_name', e.target.value)}
-                />
-              </div>
-
-              <div className="form-group" style={{ gridColumn: '1 / -1' }}>
-                <label className="form-label">Official Title (as per Gazette)</label>
-                <input
-                  type="text"
-                  className="form-input"
-                  placeholder="e.g. Pradhan Mantri Kisan Samman Nidhi"
-                  value={formData.official_name}
-                  onChange={e => handleChange('official_name', e.target.value)}
-                  required
-                />
-              </div>
-
-              <div className="form-group">
-                <label className="form-label">Nodal Ministry / Department</label>
-                <input
-                  type="text"
-                  className="form-input"
-                  placeholder="e.g. Ministry of Agriculture and Farmers Welfare"
-                  value={formData.ministry}
-                  onChange={e => handleChange('ministry', e.target.value)}
-                  required
-                />
-              </div>
-
-              <div className="form-group">
-                <label className="form-label">Sector / Category</label>
-                <select
-                  className="form-select"
-                  value={formData.category}
-                  onChange={e => handleChange('category', e.target.value)}
-                >
-                  <option value="agriculture">Agriculture & Allied</option>
-                  <option value="health">Healthcare & Nutrition</option>
-                  <option value="housing">Housing & Sanitation</option>
-                  <option value="social_security">Social Security & Pensions</option>
-                  <option value="credit">Financial Inclusion & MSME</option>
-                  <option value="education">Education & Scholarships</option>
-                  <option value="women">Women & Child Development</option>
-                </select>
-              </div>
-
-              <div className="form-group">
-                <label className="form-label">Government Level</label>
-                <select
-                  className="form-select"
-                  value={formData.government_level}
-                  onChange={e => handleChange('government_level', e.target.value)}
-                >
-                  <option value="central">Central Government</option>
-                  <option value="state">State Government</option>
-                </select>
-              </div>
-
-              <div className="form-group">
-                <label className="form-label">State Scope</label>
-                <input
-                  type="text"
-                  className="form-input"
-                  placeholder="All-India or Specific State (e.g. Gujarat)"
-                  value={formData.state}
-                  onChange={e => handleChange('state', e.target.value)}
-                />
-              </div>
-
-              <div className="form-group">
-                <label className="form-label">Financial Benefit Display</label>
-                <input
-                  type="text"
-                  className="form-input"
-                  placeholder="e.g. ₹6,000 / year in 3 tranches"
-                  value={formData.benefit}
-                  onChange={e => handleChange('benefit', e.target.value)}
-                />
-              </div>
-
-              <div className="form-group">
-                <label className="form-label">Benefit Amount</label>
-                <input
-                  type="text"
-                  className="form-input"
-                  placeholder="e.g. ₹6,000"
-                  value={formData.benefit_amount}
-                  onChange={e => handleChange('benefit_amount', e.target.value)}
-                />
-              </div>
-
-              <div className="form-group" style={{ gridColumn: '1 / -1' }}>
-                <label className="form-label">Programme Description</label>
-                <textarea
-                  className="form-input"
-                  placeholder="Official policy summary..."
-                  value={formData.description}
-                  onChange={e => handleChange('description', e.target.value)}
-                  style={{ minHeight: '70px' }}
-                />
-              </div>
-            </div>
-
-            <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
-              <button
-                type="button"
-                onClick={() => setCurrentStep(2)}
-                className="btn btn-primary"
-                style={{ display: 'flex', alignItems: 'center', gap: '6px' }}
-              >
-                Proceed to Rule Builder <ArrowRight size={16} />
-              </button>
-            </div>
+      <form onSubmit={handleSubmit} className="card" noValidate>
+        {step === 0 && (
+          <div style={grid}>
+            <Field label="Scheme code" id="scheme-scheme_code"><input {...bind('scheme_code')} className="form-input" placeholder="PM-KISAN" /></Field>
+            <Field label="Short name" id="scheme-short_name"><input {...bind('short_name')} className="form-input" placeholder="Optional" /></Field>
+            <Field label="Official title" id="scheme-official_name" wide><input {...bind('official_name')} className="form-input" /></Field>
+            <Field label="Ministry or department" id="scheme-ministry"><input {...bind('ministry')} className="form-input" /></Field>
+            <Field label="Category" id="scheme-category">
+              <select {...bind('category')} className="form-select">{categories.map(c => <option key={c} value={c}>{formatLabel(c)}</option>)}</select>
+            </Field>
+            <Field label="Run by" id="scheme-government_level">
+              <select id="scheme-government_level" className="form-select" value={form.government_level} onChange={e => setForm(p => ({ ...p, government_level: e.target.value, state: e.target.value === 'state' ? 'Gujarat' : 'All-India' }))}>
+                <option value="central">Central government</option>
+                <option value="state">State government</option>
+              </select>
+            </Field>
+            <Field label="Available in" id="scheme-state">
+              <select {...bind('state')} className="form-select">
+                {INDIAN_STATES_AND_UTS.filter(s => form.government_level === 'central' || s !== 'All-India').map(s => <option key={s} value={s}>{s === 'All-India' ? 'All India' : s}</option>)}
+              </select>
+            </Field>
+            <Field label="Benefit" id="scheme-benefit"><input {...bind('benefit')} className="form-input" placeholder="₹6,000 / year in 3 instalments" /></Field>
+            <Field label="Amount" id="scheme-benefit_amount"><input {...bind('benefit_amount')} className="form-input" placeholder="₹6,000" /></Field>
+            <Field label="Kind of benefit" id="scheme-type">
+              <select {...bind('type')} className="form-select">{TYPES.map(t => <option key={t} value={t}>{formatLabel(t)}</option>)}</select>
+            </Field>
+            <Field label="Description" id="scheme-description" wide><textarea {...bind('description')} className="form-input" rows={3} /></Field>
           </div>
         )}
 
-        {/* STEP 2: RULE BUILDER */}
-        {currentStep === 2 && (
-          <div className="card" style={{ padding: '2rem' }}>
-            <h3 style={{ fontFamily: 'var(--font-display)', color: 'var(--ink-navy)', marginBottom: '8px' }}>
-              Deterministic Rule Engine AST Specification
-            </h3>
-            <p style={{ color: 'var(--slate)', fontSize: '0.85rem', marginBottom: '1.25rem' }}>
-              Configure deterministic eligibility rules. The Saarthi engine parses these attributes against citizen profiles with zero ambiguity.
-            </p>
+        {step === 1 && (
+          <div style={{ display: 'grid', gap: '16px' }}>
+            <Field label="Rules (JSON)" id="scheme-rulesJson">
+              <textarea {...bind('rulesJson')} className="form-input" spellCheck={false} style={{ minHeight: '260px', fontFamily: 'var(--font-mono)', fontSize: '0.85rem' }} />
+              <p role="status" style={{ fontSize: '0.8rem', marginTop: '6px', color: problems[1] ? 'var(--seal-vermillion)' : 'var(--slate)' }}>{problems[1] || 'Rules are valid.'}</p>
+            </Field>
+            <Field label="Required documents, separated by commas" id="scheme-documents"><input {...bind('documents')} className="form-input" /></Field>
+          </div>
+        )}
 
-            <div className="form-group" style={{ marginBottom: '1.5rem' }}>
-              <label className="form-label">Eligibility Rule Configuration (JSON AST)</label>
-              <textarea
-                className="form-input"
-                style={{
-                  minHeight: '220px',
-                  fontFamily: 'var(--font-mono)',
-                  fontSize: '0.85rem',
-                  background: 'var(--paper)',
-                  lineHeight: 1.5
-                }}
-                value={formData.rulesJson}
-                onChange={handleJsonChange}
-              />
-              {jsonError && (
-                <div style={{ color: 'var(--seal-vermillion)', fontSize: '0.8rem', marginTop: '6px' }}>
-                  {jsonError}
+        {step === 2 && (
+          <div style={{ display: 'grid', gap: '20px' }}>
+            <div>
+              <h3 style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '12px', fontSize: '1.05rem' }}><Play size={15} /> Test on a person</h3>
+              <div style={{ ...grid, gridTemplateColumns: 'repeat(auto-fit, minmax(min(160px, 100%), 1fr))' }}>
+                <Field label="Age" id="test-age"><input id="test-age" type="number" min="0" max="120" className="form-input" value={person.age} onChange={e => setPerson({ ...person, age: e.target.value })} /></Field>
+                <Field label="Income (₹ / year)" id="test-income"><input id="test-income" type="number" min="0" className="form-input" value={person.income_annual} onChange={e => setPerson({ ...person, income_annual: e.target.value })} /></Field>
+                <Field label="Occupation" id="test-occupation"><select id="test-occupation" className="form-select" value={person.occupation} onChange={e => setPerson({ ...person, occupation: e.target.value })}>{OCCUPATIONS.map(o => <option key={o} value={o}>{formatLabel(o)}</option>)}</select></Field>
+                <Field label="Land" id="test-land"><select id="test-land" className="form-select" value={person.land_ownership} onChange={e => setPerson({ ...person, land_ownership: e.target.value })}>{LAND.map(o => <option key={o} value={o}>{formatLabel(o)}</option>)}</select></Field>
+                <Field label="State" id="test-state"><select id="test-state" className="form-select" value={person.state} onChange={e => setPerson({ ...person, state: e.target.value })}>{INDIAN_STATES_AND_UTS.slice(1).map(o => <option key={o}>{o}</option>)}</select></Field>
+              </div>
+              {result && (
+                <div role="status" style={{ marginTop: '14px', padding: '14px', background: 'var(--paper)', border: '1px solid var(--border)', borderRadius: '4px' }}>
+                  <span className={`badge ${evaluationStatus(result.status).badge}`}>{evaluationStatus(result.status).label}</span>
+                  <div style={{ marginTop: '10px' }}><RuleList rules={result.ruleBreakdown} /></div>
                 </div>
               )}
             </div>
-
-            <div className="form-group" style={{ marginBottom: '1.5rem' }}>
-              <label className="form-label">Mandatory Verification Proofs (Comma-separated)</label>
-              <input
-                type="text"
-                className="form-input"
-                value={formData.documents}
-                onChange={e => handleChange('documents', e.target.value)}
-                placeholder="Aadhaar Card, Income Certificate, Land Record (7/12)"
-              />
-            </div>
-
-            <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-              <button
-                type="button"
-                onClick={() => setCurrentStep(1)}
-                className="btn btn-secondary"
-                style={{ display: 'flex', alignItems: 'center', gap: '6px' }}
-              >
-                <ArrowLeft size={16} /> Back
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setCurrentStep(3)}
-                className="btn btn-primary"
-                style={{ display: 'flex', alignItems: 'center', gap: '6px' }}
-              >
-                Proceed to Simulator <ArrowRight size={16} />
-              </button>
-            </div>
+            <Field label="Official web address" id="scheme-official_url"><input {...bind('official_url')} type="url" className="form-input" placeholder="https://" /></Field>
           </div>
         )}
 
-        {/* STEP 3: SIMULATOR & PUBLISH */}
-        {currentStep === 3 && (
-          <div className="card" style={{ padding: '2rem' }}>
-            <h3 style={{ fontFamily: 'var(--font-display)', color: 'var(--ink-navy)', marginBottom: '8px' }}>
-              Rule Simulator & Gazette Verification
-            </h3>
-            <p style={{ color: 'var(--slate)', fontSize: '0.85rem', marginBottom: '1.5rem' }}>
-              Verify deterministic evaluation accuracy against simulated citizen attributes before publishing.
-            </p>
-
-            {/* Simulator Controls */}
-            <div style={{ background: 'var(--paper)', border: '1px solid var(--border)', borderRadius: '6px', padding: '1.25rem', marginBottom: '1.5rem' }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px' }}>
-                <span style={{ fontWeight: 600, color: 'var(--ink-navy)', fontSize: '0.9rem' }}>Test Profile Simulation:</span>
-                <button
-                  type="button"
-                  onClick={handleRunSimulator}
-                  className="btn btn-primary btn-sm"
-                  style={{ display: 'flex', alignItems: 'center', gap: '6px' }}
-                >
-                  <Play size={13} fill="currentColor" /> Run Test Evaluation
-                </button>
-              </div>
-
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))', gap: '10px', fontSize: '0.8rem' }}>
-                <div><strong>Occupation:</strong> {simProfile.occupation}</div>
-                <div><strong>Annual Income:</strong> ₹{simProfile.income_annual.toLocaleString('en-IN')}</div>
-                <div><strong>Land Holding:</strong> {simProfile.land_ownership}</div>
-                <div><strong>State:</strong> {simProfile.state}</div>
-              </div>
-
-              {simResult && (
-                <div style={{ marginTop: '12px', paddingTop: '10px', borderTop: '1px solid var(--border)', display: 'flex', alignItems: 'center', gap: '8px' }}>
-                  <span style={{ fontWeight: 600 }}>Result:</span>
-                  <span className={`badge ${simResult.status === 'eligible' ? 'badge-eligible' : 'badge-nearly'}`}>
-                    {simResult.status === 'eligible' ? '✓ 100% Eligible (Passed)' : 'Action Required / Ineligible'}
-                  </span>
-                </div>
-              )}
-            </div>
-
-            <div className="form-group" style={{ marginBottom: '1.5rem' }}>
-              <label className="form-label">Official Gazette URL</label>
-              <input
-                type="url"
-                className="form-input"
-                value={formData.source_url}
-                onChange={e => handleChange('source_url', e.target.value)}
-              />
-            </div>
-
-            <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-              <button
-                type="button"
-                onClick={() => setCurrentStep(2)}
-                className="btn btn-secondary"
-                style={{ display: 'flex', alignItems: 'center', gap: '6px' }}
-              >
-                <ArrowLeft size={16} /> Back
-              </button>
-
-              <button
-                type="submit"
-                className="btn btn-primary"
-                style={{ display: 'flex', alignItems: 'center', gap: '6px', padding: '10px 24px' }}
-              >
-                <ShieldCheck size={16} /> Save & Publish Scheme →
-              </button>
-            </div>
-          </div>
-        )}
+        <div style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: '10px', marginTop: '1.5rem' }}>
+          {step > 0 ? <button type="button" className="btn btn-secondary" onClick={() => setStep(step - 1)}><ArrowLeft size={16} /> Back</button> : <span />}
+          <button type="submit" className="btn btn-primary" disabled={saving}>
+            {step < 2 ? <>Continue <ArrowRight size={16} /></> : <><ShieldCheck size={16} /> {saving ? 'Publishing…' : 'Publish scheme'}</>}
+          </button>
+        </div>
       </form>
     </div>
   );

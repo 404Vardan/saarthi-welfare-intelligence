@@ -1,13 +1,22 @@
-import React from 'react';
-import {
-  Printer, X, ShieldCheck, CheckCircle2, XCircle, AlertTriangle,
-  FileText, Landmark, Calendar, Download, Award
-} from 'lucide-react';
+import React, { useEffect } from 'react';
+import { Award, FileText, Printer, X } from 'lucide-react';
+import { useAuth } from '../../context/AuthContext';
+import { documentStatusInfo, evaluationStatus } from '../../utils/citizenStatus';
+import { formatINR, formatLabel, householdIncome } from '../../utils/profileUtils';
 
 export default function DossierModal({ scheme, evaluation, profile, onClose }) {
-  if (!scheme || !evaluation) return null;
+  const { household } = useAuth();
 
-  const decisionId = evaluation.decisionId || evaluation.decision_reference_id || `DEC-${scheme.scheme_code || 'SCH'}-2026`;
+  useEffect(() => {
+    const onKeyDown = e => e.key === 'Escape' && onClose();
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [onClose]);
+
+  if (!scheme || !evaluation) return null;
+  const { label: statusLabel, color: statusColor } = evaluationStatus(evaluation.status);
+
+  const decisionId = evaluation.decisionId || evaluation.decision_reference_id || '—';
   const issueDate = new Date().toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' });
 
   const handlePrint = () => {
@@ -20,13 +29,16 @@ export default function DossierModal({ scheme, evaluation, profile, onClose }) {
       inset: 0,
       backgroundColor: 'rgba(10, 18, 30, 0.75)',
       backdropFilter: 'blur(4px)',
-      zIndex: 1100,
+      zIndex: 2000,
       display: 'flex',
       alignItems: 'center',
       justifyContent: 'center',
       padding: '1rem'
     }}>
       <div
+        role="dialog"
+        aria-modal="true"
+        aria-label="Eligibility self-assessment"
         className="card dossier-printable"
         style={{
           maxWidth: '780px',
@@ -46,7 +58,7 @@ export default function DossierModal({ scheme, evaluation, profile, onClose }) {
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
             <Award size={18} color="#C5A059" />
             <span style={{ fontSize: '0.85rem', fontWeight: 800, color: '#1B2A4A', letterSpacing: '0.04em' }}>
-              INFORMATIONAL ELIGIBILITY ASSESSMENT
+              ELIGIBILITY SELF-ASSESSMENT
             </span>
           </div>
           <div style={{ display: 'flex', gap: '8px' }}>
@@ -98,7 +110,7 @@ export default function DossierModal({ scheme, evaluation, profile, onClose }) {
         </div>
 
         {/* Decision & Verification Meta */}
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '12px', background: '#F8FAF9', padding: '12px 14px', borderRadius: '6px', border: '1px solid #E2E8F0', marginBottom: '1.25rem', fontSize: '0.82rem' }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: '12px', background: '#F8FAF9', padding: '12px 14px', borderRadius: '6px', border: '1px solid #E2E8F0', marginBottom: '1.25rem', fontSize: '0.82rem' }}>
           <div>
             <div style={{ fontSize: '10px', color: '#64748B', textTransform: 'uppercase', fontWeight: 700 }}>Decision Reference ID</div>
             <div style={{ fontFamily: 'monospace', fontWeight: 800, color: '#1B2A4A', marginTop: '2px', wordBreak: 'break-all' }}>
@@ -107,12 +119,12 @@ export default function DossierModal({ scheme, evaluation, profile, onClose }) {
           </div>
           <div>
             <div style={{ fontSize: '10px', color: '#64748B', textTransform: 'uppercase', fontWeight: 700 }}>Evaluation Status</div>
-            <div style={{ fontWeight: 800, color: evaluation.status === 'eligible' ? '#1B4D3E' : evaluation.status === 'nearly_eligible' ? '#C5A059' : '#C23B22', marginTop: '2px' }}>
-              {evaluation.status === 'eligible' ? '✓ LIKELY ELIGIBLE' : evaluation.status === 'nearly_eligible' ? '⚠️ NEAR-MISS ADVISORY' : '✗ LIKELY NOT ELIGIBLE'}
+            <div style={{ fontWeight: 800, color: statusColor, marginTop: '2px' }}>
+              {statusLabel}
             </div>
           </div>
           <div>
-            <div style={{ fontSize: '10px', color: '#64748B', textTransform: 'uppercase', fontWeight: 700 }}>Date of Issuance</div>
+            <div style={{ fontSize: '10px', color: '#64748B', textTransform: 'uppercase', fontWeight: 700 }}>Date</div>
             <div style={{ fontWeight: 700, color: '#1B2A4A', marginTop: '2px' }}>
               {issueDate}
             </div>
@@ -126,39 +138,39 @@ export default function DossierModal({ scheme, evaluation, profile, onClose }) {
             {scheme.official_name || scheme.name} ({scheme.scheme_code})
           </h3>
           <div style={{ fontSize: '0.8rem', color: '#4B5563' }}>
-            Nodal Authority: {scheme.ministry || 'Government of India'} &bull; {scheme.department || 'Nodal Department'}
+            {scheme.ministry || 'Government of India'} &bull; {scheme.government_level === 'state' ? scheme.state : 'All India'}
           </div>
         </div>
 
         {/* Beneficiary Profile Snapshot */}
         <div style={{ marginBottom: '1.25rem', border: '1px solid #E2E8F0', borderRadius: '6px', padding: '12px' }}>
           <div style={{ fontSize: '11px', fontWeight: 700, color: '#1B2A4A', textTransform: 'uppercase', marginBottom: '8px' }}>
-            Beneficiary Profile Stamped Context
+            Profile used for this check
           </div>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '8px', fontSize: '0.8rem' }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: '8px', fontSize: '0.8rem' }}>
             <div>
-              <span style={{ color: '#64748B' }}>Beneficiary:</span> <strong>{profile?.full_name || 'Registered Citizen'}</strong>
+              <span style={{ color: '#64748B' }}>Beneficiary:</span> <strong>{profile?.full_name || 'Not provided'}</strong>
             </div>
             <div>
-              <span style={{ color: '#64748B' }}>Age:</span> <strong>{profile?.age ? `${profile.age} yrs` : 'N/A'}</strong>
+              <span style={{ color: '#64748B' }}>Age:</span> <strong>{profile?.age ?? 'Not provided'}</strong>
             </div>
             <div>
-              <span style={{ color: '#64748B' }}>Occupation:</span> <strong>{(profile?.occupation || 'General').toUpperCase()}</strong>
+              <span style={{ color: '#64748B' }}>Occupation:</span> <strong>{formatLabel(profile?.occupation)}</strong>
             </div>
             <div>
-              <span style={{ color: '#64748B' }}>State:</span> <strong>{profile?.state || 'All-India'}</strong>
+              <span style={{ color: '#64748B' }}>State:</span> <strong>{profile?.state || 'Not provided'}</strong>
             </div>
             <div>
-              <span style={{ color: '#64748B' }}>Annual Income:</span> <strong>{profile?.income_annual ? `₹${profile.income_annual.toLocaleString('en-IN')}` : 'Self-Declared'}</strong>
+              <span style={{ color: '#64748B' }}>Household income:</span> <strong>{formatINR(householdIncome(profile, household))}</strong>
             </div>
             <div>
-              <span style={{ color: '#64748B' }}>Category:</span> <strong>{(profile?.category || 'General').toUpperCase()}</strong>
+              <span style={{ color: '#64748B' }}>Category:</span> <strong>{formatLabel(profile?.category)}</strong>
             </div>
             <div>
-              <span style={{ color: '#64748B' }}>BPL Card:</span> <strong>{profile?.bpl_card ? 'Yes' : 'No'}</strong>
+              <span style={{ color: '#64748B' }}>BPL Card:</span> <strong>{formatLabel(profile?.bpl_card)}</strong>
             </div>
             <div>
-              <span style={{ color: '#64748B' }}>Locker Docs:</span> <strong>{evaluation.documents?.filter(d => d.available).length || 0} Attached</strong>
+              <span style={{ color: '#64748B' }}>Documents:</span> <strong>{evaluation.documents?.filter(d => d.available).length || 0} of {evaluation.documents?.length || 0} in vault</strong>
             </div>
           </div>
         </div>
@@ -166,14 +178,15 @@ export default function DossierModal({ scheme, evaluation, profile, onClose }) {
         {/* Deterministic Rule Breakdown Matrix */}
         <div style={{ marginBottom: '1.25rem' }}>
           <div style={{ fontSize: '11px', fontWeight: 700, color: '#1B2A4A', textTransform: 'uppercase', marginBottom: '6px' }}>
-            Statutory Rule Compliance Matrix
+            Rules checked
           </div>
-          <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.78rem', border: '1px solid #CBD5E1' }}>
+          {(evaluation.ruleBreakdown || []).length === 0 && <p style={{ fontSize: '0.8rem' }}>This scheme has no rules Saarthi can check. Confirm eligibility on its official page.</p>}
+          <div style={{ overflowX: 'auto' }}><table hidden={!evaluation.ruleBreakdown?.length} style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.78rem', border: '1px solid #CBD5E1' }}>
             <thead>
               <tr style={{ background: '#F1F5F9', borderBottom: '1px solid #CBD5E1', textAlign: 'left' }}>
-                <th style={{ padding: '6px 10px' }}>Statutory Criterion</th>
-                <th style={{ padding: '6px 10px' }}>Citizen Stamped Profile</th>
-                <th style={{ padding: '6px 10px' }}>Prescribed Threshold</th>
+                <th style={{ padding: '6px 10px' }}>Rule</th>
+                <th style={{ padding: '6px 10px' }}>Your profile</th>
+                <th style={{ padding: '6px 10px' }}>Required</th>
                 <th style={{ padding: '6px 10px', textAlign: 'center' }}>Outcome</th>
               </tr>
             </thead>
@@ -183,29 +196,29 @@ export default function DossierModal({ scheme, evaluation, profile, onClose }) {
                   <td style={{ padding: '6px 10px', fontWeight: 600 }}>{r.rule}</td>
                   <td style={{ padding: '6px 10px', color: '#1B2A4A' }}>{r.citizenValue}</td>
                   <td style={{ padding: '6px 10px', color: '#64748B' }}>{r.requiredValue}</td>
-                  <td style={{ padding: '6px 10px', textAlign: 'center', fontWeight: 700, color: r.status === 'passed' ? '#1B4D3E' : r.status === 'insufficient_data' ? '#C5A059' : '#C23B22' }}>
-                    {r.status === 'passed' ? '✓ PASS' : r.status === 'insufficient_data' ? '⚠️ INCOMPLETE' : '✗ FAIL'}
+                  <td style={{ padding: '6px 10px', textAlign: 'center', fontWeight: 700, color: r.status === 'passed' ? '#1B4D3E' : r.status === 'insufficient_data' ? '#7D611C' : '#A3301C' }}>
+                    {r.status === 'passed' ? 'Met' : r.status === 'insufficient_data' ? 'Unknown' : 'Not met'}
                   </td>
                 </tr>
               ))}
             </tbody>
-          </table>
+          </table></div>
         </div>
 
         {/* Document Readiness Checklist */}
         <div style={{ marginBottom: '1.5rem' }}>
           <div style={{ fontSize: '11px', fontWeight: 700, color: '#1B2A4A', textTransform: 'uppercase', marginBottom: '6px' }}>
-            Required Official Documents Verification Status
+            Required documents
           </div>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: '6px', fontSize: '0.78rem' }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: '6px', fontSize: '0.78rem' }}>
             {(evaluation.documents || []).map((d, i) => (
-              <div key={i} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '6px 10px', background: d.available ? '#F0FDF4' : '#FFFBEB', border: `1px solid ${d.available ? '#BBF7D0' : '#FDE68A'}`, borderRadius: '4px' }}>
+              <div key={i} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '6px 10px', background: d.verified ? '#F0FDF4' : '#FFFBEB', border: `1px solid ${d.verified ? '#BBF7D0' : '#FDE68A'}`, borderRadius: '4px' }}>
                 <span style={{ display: 'flex', alignItems: 'center', gap: '6px', fontWeight: 500 }}>
-                  <FileText size={13} color={d.available ? '#1B4D3E' : '#D97706'} />
+                  <FileText size={13} color={d.verified ? '#1B4D3E' : '#92590A'} />
                   {d.name}
                 </span>
-                <span style={{ fontSize: '10px', fontWeight: 800, color: d.available ? '#1B4D3E' : '#D97706' }}>
-                  {d.available ? 'VAULT VERIFIED' : 'ACTION REQUIRED'}
+                <span style={{ fontSize: '10px', fontWeight: 800, color: d.verified ? '#1B4D3E' : '#92590A' }}>
+                  {documentStatusInfo(d.status).label}
                 </span>
               </div>
             ))}

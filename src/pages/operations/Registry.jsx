@@ -1,25 +1,22 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { SchemesData } from '../../api/schemesData';
-import { PlusCircle, Search, Filter, CheckCircle2, AlertCircle, Clock, ExternalLink, ShieldCheck } from 'lucide-react';
+import { PlusCircle } from 'lucide-react';
+import { useSchemes } from '../../context/SchemeContext';
+import { formatLabel } from '../../utils/profileUtils';
+import { EmptyState } from '../../components/common/PageStates';
+
+const PAGE_SIZE = 50;
 
 export default function OpsRegistry() {
-  const [schemes, setSchemes] = useState([]);
+  const { schemes } = useSchemes();
   const [search, setSearch] = useState('');
   const [levelFilter, setLevelFilter] = useState('ALL');
   const [categoryFilter, setCategoryFilter] = useState('');
-  const [loading, setLoading] = useState(true);
-  const [toast, setToast] = useState('');
+  const [shown, setShown] = useState(PAGE_SIZE);
+  const categories = [...new Set(schemes.map(s => s.category).filter(Boolean))].sort();
 
-  useEffect(() => {
-    async function load() {
-      setLoading(true);
-      const data = await SchemesData.fetchAllSchemes();
-      setSchemes(data);
-      setLoading(false);
-    }
-    load();
-  }, []);
+  // A new filter starts again from the first page
+  const applyFilter = (setter, value) => { setter(value); setShown(PAGE_SIZE); };
 
   const filtered = schemes.filter(s => {
     const q = search.toLowerCase().trim();
@@ -47,40 +44,34 @@ export default function OpsRegistry() {
           <div>
             <h1 className="ops-page-title">Master Scheme Registry</h1>
             <p className="ops-page-subtitle">
-              Centralized repository of continuously ingested, versioned, and verified government welfare programmes ({schemes.length} Active Policies).
+              {schemes.length} schemes and the rules citizens are checked against.
             </p>
           </div>
           <Link to="/operations/add-scheme" className="btn btn-primary" style={{ display: 'flex', alignItems: 'center', gap: '6px', textDecoration: 'none' }}>
-            <PlusCircle size={16} /> Ingest New Scheme
+            <PlusCircle size={16} /> Add scheme
           </Link>
         </div>
       </header>
-
-      {toast && (
-        <div style={{ background: 'rgba(31,122,77,0.1)', color: 'var(--ledger-green)', padding: '12px 16px', borderRadius: '4px', border: '1px solid rgba(31,122,77,0.3)', marginBottom: '1.5rem', fontWeight: 600 }}>
-          {toast}
-        </div>
-      )}
 
       {/* Level Filters */}
       <div style={{ display: 'flex', gap: '8px', marginBottom: '1.25rem', overflowX: 'auto', paddingBottom: '4px' }}>
         <button
           className={`filter-chip ${levelFilter === 'ALL' ? 'active' : ''}`}
-          onClick={() => setLevelFilter('ALL')}
+          onClick={() => applyFilter(setLevelFilter, 'ALL')}
           style={{ cursor: 'pointer' }}
         >
           All Programmes ({schemes.length})
         </button>
         <button
           className={`filter-chip ${levelFilter === 'CENTRAL' ? 'active' : ''}`}
-          onClick={() => setLevelFilter('CENTRAL')}
+          onClick={() => applyFilter(setLevelFilter, 'CENTRAL')}
           style={{ cursor: 'pointer' }}
         >
           Central Schemes ({schemes.filter(s => s.government_level === 'central').length})
         </button>
         <button
           className={`filter-chip ${levelFilter === 'STATE' ? 'active' : ''}`}
-          onClick={() => setLevelFilter('STATE')}
+          onClick={() => applyFilter(setLevelFilter, 'STATE')}
           style={{ cursor: 'pointer' }}
         >
           State Schemes ({schemes.filter(s => s.government_level === 'state').length})
@@ -93,30 +84,32 @@ export default function OpsRegistry() {
           <input
             type="text"
             className="form-input"
-            placeholder="Search 100+ schemes by code, official name, state, or nodal ministry..."
+            placeholder="Search by code, name, state or ministry"
             value={search}
-            onChange={e => setSearch(e.target.value)}
+            onChange={e => applyFilter(setSearch, e.target.value)}
+            aria-label="Search schemes"
           />
         </div>
 
         <select
           className="form-select"
           value={categoryFilter}
-          onChange={e => setCategoryFilter(e.target.value)}
+          onChange={e => applyFilter(setCategoryFilter, e.target.value)}
+          aria-label="Category"
           style={{ width: '220px' }}
         >
           <option value="">All Categories</option>
-          <option value="agriculture">Agriculture & Allied</option>
-          <option value="health">Healthcare & Nutrition</option>
-          <option value="housing">Housing & Sanitation</option>
-          <option value="social_security">Social Security & Pensions</option>
-          <option value="credit">Financial Inclusion & MSME</option>
-          <option value="education">Education & Scholarships</option>
-          <option value="women">Women & Child</option>
+          {categories.map(c => <option key={c} value={c}>{formatLabel(c)}</option>)}
         </select>
       </div>
 
+      <p className="ops-page-subtitle" aria-live="polite" style={{ marginBottom: '10px' }}>
+        Showing {Math.min(shown, filtered.length)} of {filtered.length}
+      </p>
+      {filtered.length === 0 && <EmptyState title="No schemes match">Clear the search or choose another category.</EmptyState>}
+
       {/* Registry Table */}
+      {filtered.length > 0 && (
       <div className="card" style={{ padding: 0, overflowX: 'auto', boxShadow: '0 4px 16px rgba(11, 31, 58, 0.05)' }}>
         <table className="table" style={{ width: '100%', minWidth: '850px', borderCollapse: 'collapse' }}>
           <thead>
@@ -129,7 +122,7 @@ export default function OpsRegistry() {
             </tr>
           </thead>
           <tbody>
-            {filtered.slice(0, 50).map(s => (
+            {filtered.slice(0, shown).map(s => (
               <tr key={s.id} style={{ borderBottom: '1px solid var(--border)' }}>
                 <td style={{ padding: '12px 16px' }}>
                   <div style={{ fontFamily: 'var(--font-mono)', fontWeight: 700, fontSize: '0.85rem', color: 'var(--ink-navy)' }}>
@@ -145,14 +138,14 @@ export default function OpsRegistry() {
                     {s.official_name || s.name}
                   </div>
                   <div style={{ fontSize: '0.75rem', color: 'var(--slate)', textTransform: 'capitalize' }}>
-                    {s.category} · {s.type?.replace(/_/g, ' ') || 'Direct Benefit'}
+                    {formatLabel(s.category)} · {s.type?.replace(/_/g, ' ') || 'Direct Benefit'}
                   </div>
                 </td>
 
                 <td style={{ padding: '12px 16px', fontSize: '0.82rem', color: 'var(--slate)' }}>
                   <div>{s.ministry || 'Government of India'}</div>
                   <div style={{ fontWeight: 600, color: 'var(--ink-navy)', fontSize: '0.75rem' }}>
-                    {s.state === 'All-India' ? 'Pan-India Central' : `${s.state} State`}
+                    {s.state === 'All-India' ? 'All India' : s.state}
                   </div>
                 </td>
 
@@ -178,6 +171,14 @@ export default function OpsRegistry() {
           </tbody>
         </table>
       </div>
+      )}
+      {shown < filtered.length && (
+        <div style={{ textAlign: 'center', marginTop: '1.25rem' }}>
+          <button type="button" className="btn btn-secondary" onClick={() => setShown(n => n + PAGE_SIZE)}>
+            Show {Math.min(PAGE_SIZE, filtered.length - shown)} more
+          </button>
+        </div>
+      )}
     </div>
   );
 }

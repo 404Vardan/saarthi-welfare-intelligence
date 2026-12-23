@@ -1,644 +1,147 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { ArrowLeft, ArrowRight, Search } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
-import {
-  User,
-  IndianRupee,
-  ShieldCheck,
-  FileCheck2,
-  Sparkles,
-  ArrowRight,
-  ArrowLeft,
-  CheckCircle2,
-  MapPin,
-  Briefcase,
-  Layers,
-  HeartHandshake
-} from 'lucide-react';
+import { useToast } from '../../components/common/ToastNotification';
+import { INDIAN_STATES_AND_UTS } from '../../utils/welfarePassportUtils';
+import { formatINR, withDerivedFlags } from '../../utils/profileUtils';
 
-const INDIAN_STATES = [
-  'Andhra Pradesh', 'Arunachal Pradesh', 'Assam', 'Bihar', 'Chhattisgarh', 'Goa', 'Gujarat',
-  'Haryana', 'Himachal Pradesh', 'Jharkhand', 'Karnataka', 'Kerala', 'Madhya Pradesh',
-  'Maharashtra', 'Manipur', 'Meghalaya', 'Mizoram', 'Nagaland', 'Odisha', 'Punjab',
-  'Rajasthan', 'Sikkim', 'Tamil Nadu', 'Telangana', 'Tripura', 'Uttar Pradesh',
-  'Uttarakhand', 'West Bengal', 'Delhi', 'Jammu & Kashmir', 'Ladakh'
+const YES_NO = [['yes', 'Yes'], ['no', 'No']];
+const STEPS = [
+  {
+    title: 'About you',
+    fields: [
+      { name: 'full_name', label: 'Full name', required: true, max: 120 },
+      { name: 'age', label: 'Age', type: 'number', min: 0, max: 120, required: true },
+      { name: 'gender', label: 'Gender', options: [['female', 'Female'], ['male', 'Male'], ['other', 'Other']], required: true },
+      { name: 'state', label: 'State or union territory', options: INDIAN_STATES_AND_UTS.filter(s => s !== 'All-India').map(s => [s, s]), required: true },
+      { name: 'district', label: 'District', max: 80 },
+      { name: 'pincode', label: 'PIN code', max: 6, pattern: /^[1-9]\d{5}$/, hint: 'Six digits' }
+    ]
+  },
+  {
+    title: 'Work and home',
+    fields: [
+      {
+        name: 'occupation', label: 'Main occupation', required: true,
+        options: [['farmer', 'Farmer'], ['artisan', 'Artisan or craftsperson'], ['daily_wage', 'Daily wage worker'], ['street_vendor', 'Street vendor'], ['self_employed', 'Self-employed'], ['student', 'Student'], ['salaried', 'Salaried'], ['unemployed', 'Looking for work'], ['homemaker', 'Homemaker'], ['retired', 'Retired'], ['other', 'Other']]
+      },
+      { name: 'income_annual', label: 'Your own income a year (₹)', type: 'number', min: 0, max: 100000000, required: true, hint: 'Enter 0 if you earn nothing. Add family income under Household.' },
+      { name: 'land_ownership', label: 'Farm land you own', options: [['none', 'None'], ['below_2_acres', 'Up to 2 acres'], ['2_to_5_acres', '2 to 5 acres'], ['above_5_acres', 'More than 5 acres']] },
+      { name: 'house_ownership', label: 'Your house', options: [['kuccha', 'Kuccha (temporary walls or roof)'], ['pucca', 'Pucca (permanent)'], ['rented', 'Rented'], ['none', 'No house']] },
+      { name: 'area_type', label: 'Where you live', options: [['rural', 'Village'], ['semi_urban', 'Small town'], ['urban', 'City']] },
+      { name: 'household_size', label: 'People in your household', type: 'number', min: 1, max: 30 }
+    ]
+  },
+  {
+    title: 'Your situation',
+    fields: [
+      { name: 'category', label: 'Social category', options: [['general', 'General'], ['ews', 'EWS'], ['obc', 'OBC'], ['sc', 'SC'], ['st', 'ST']] },
+      { name: 'bpl_card', label: 'Do you hold a BPL ration card?', options: YES_NO },
+      { name: 'bank_account', label: 'Do you have a bank account?', options: YES_NO },
+      { name: 'is_student', label: 'Are you studying now?', options: YES_NO },
+      { name: 'disability', label: 'Do you have a disability?', options: [['none', 'No'], ['physical', 'Physical'], ['visual', 'Visual'], ['hearing', 'Hearing'], ['intellectual', 'Intellectual'], ['multiple', 'Multiple']] },
+      { name: 'is_woman_head', label: 'Is your household headed by a woman?', options: YES_NO }
+    ]
+  }
 ];
+const BOOLEANS = ['bpl_card', 'bank_account', 'is_student', 'is_woman_head'];
+const FIELDS = STEPS.flatMap(s => s.fields);
+const toText = v => (v === true ? 'yes' : v === false ? 'no' : v ?? '');
+
+const problemWith = (field, value) => {
+  const text = String(value).trim();
+  if (!text) return field.required ? 'Please fill this in.' : null;
+  if (field.type === 'number') {
+    const n = Number(text);
+    if (!Number.isFinite(n) || n < field.min || n > field.max) return `Enter a number from ${field.min} to ${field.max.toLocaleString('en-IN')}.`;
+  }
+  if (field.pattern && !field.pattern.test(text)) return 'Enter a valid six-digit PIN code.';
+  return null;
+};
 
 export default function CitizenOnboarding() {
   const navigate = useNavigate();
-  const { profile, updateProfile, runEligibilityEvaluation } = useAuth();
-  const [currentStep, setCurrentStep] = useState(1);
-  const [isScanning, setIsScanning] = useState(false);
-  const [scanStepIndex, setScanStepIndex] = useState(0);
+  const { profile, updateProfile } = useAuth();
+  const { showToast } = useToast();
+  const [step, setStep] = useState(0);
+  const [edits, setEdits] = useState({});
+  const [errors, setErrors] = useState({});
+  const [saving, setSaving] = useState(false);
+  const valueOf = name => edits[name] ?? toText(profile?.[name]);
 
-  // Local Form State initialized from current profile
-  const [formData, setFormData] = useState({
-    // Step 1: Demographics
-    full_name: profile?.full_name || '',
-    age: profile?.age || 38,
-    gender: profile?.gender || 'male',
-    state: profile?.state || 'Gujarat',
-    district: profile?.district || 'Surat',
-    pincode: profile?.pincode || '395007',
+  const goTo = n => { setStep(n); window.scrollTo({ top: 0 }); };
 
-    // Step 2: Economic
-    occupation: profile?.occupation || 'farmer',
-    income_annual: profile?.income_annual || 180000,
-    land_ownership: profile?.land_ownership || 'below_2_acres',
-    house_ownership: profile?.house_ownership || 'kuccha',
-    area_type: profile?.area_type || 'rural',
-    household_size: profile?.household_size || 4,
+  const submit = async e => {
+    e.preventDefault();
+    if (saving) return;
+    const found = {};
+    STEPS[step].fields.forEach(f => { const p = problemWith(f, valueOf(f.name)); if (p) found[f.name] = p; });
+    setErrors(found);
+    const first = Object.keys(found)[0];
+    if (first) return document.getElementById(`q-${first}`)?.focus();
+    if (step < STEPS.length - 1) return goTo(step + 1);
 
-    // Step 3: Circumstances
-    category: profile?.category || 'obc',
-    bpl_card: profile?.bpl_card !== false,
-    disability: profile?.disability || false,
-    is_student: profile?.is_student || false,
-    is_farmer: profile?.is_farmer !== false,
-    is_senior: profile?.age >= 60,
-    is_woman_head: profile?.gender === 'female',
+    const updates = {};
+    FIELDS.forEach(f => {
+      const text = String(valueOf(f.name)).trim();
+      if (!text && !(f.name in edits)) return; // leave unanswered questions unanswered
+      updates[f.name] = text === '' ? null : f.type === 'number' ? Number(text) : BOOLEANS.includes(f.name) ? { yes: true, no: false }[text] ?? text : text;
+    });
 
-    // Step 4: Documents
-    has_aadhaar: true,
-    has_income_cert: true,
-    has_caste_cert: true,
-    has_land_record: true,
-    has_ration_card: true,
-    has_bank_account: true
-  });
-
-  const handleChange = (field, value) => {
-    setFormData(prev => ({
-      ...prev,
-      [field]: value
-    }));
-  };
-
-  const nextStep = () => {
-    if (currentStep < 4) {
-      setCurrentStep(prev => prev + 1);
-      window.scrollTo({ top: 0, behavior: 'smooth' });
-    }
-  };
-
-  const prevStep = () => {
-    if (currentStep > 1) {
-      setCurrentStep(prev => prev - 1);
-      window.scrollTo({ top: 0, behavior: 'smooth' });
-    }
-  };
-
-  const scanStages = [
-    'Aggregating verified demographic & economic parameters...',
-    'Evaluating against 100+ Central & State statutory rules...',
-    'Verifying land records & income ceiling thresholds...',
-    'Cross-referencing document readiness and DBT compatibility...',
-    'Generating authoritative decision traces...'
-  ];
-
-  const handleFindBenefits = async () => {
-    setIsScanning(true);
-    // Persist profile
-    updateProfile(formData);
-
-    // Simulate scanning progress stages
-    for (let i = 0; i < scanStages.length; i++) {
-      setScanStepIndex(i);
-      await new Promise(r => setTimeout(r, 650));
-    }
-
-    if (runEligibilityEvaluation) {
-      runEligibilityEvaluation(formData);
-    }
-
-    setTimeout(() => {
-      setIsScanning(false);
-      navigate('/citizen/recommendations');
-    }, 400);
+    setSaving(true);
+    const result = await updateProfile(withDerivedFlags(updates), { immediate: true });
+    setSaving(false);
+    if (result?.success === false) return showToast(result.error || 'Your answers could not be saved.', 'error');
+    navigate('/citizen/recommendations');
   };
 
   return (
-    <div style={{ maxWidth: '800px', margin: '0 auto', paddingBottom: '3rem' }}>
-      {/* Onboarding Header */}
-      <div style={{ textAlign: 'center', marginBottom: '2.5rem' }}>
-        <div className="brand-seal-mark" style={{ margin: '0 auto 12px auto' }}>✦</div>
-        <h1 style={{ fontFamily: 'var(--font-display)', fontSize: '2rem', color: 'var(--ink-navy)', margin: '0 0 8px 0' }}>
-          Welcome to Your Welfare Passport
-        </h1>
-        <p style={{ color: 'var(--slate)', fontSize: '0.95rem', maxWidth: '540px', margin: '0 auto' }}>
-          Complete 4 simple steps to let Saarthi deterministically match all central and state welfare benefits you are entitled to.
-        </p>
-      </div>
-
-      {/* Wizard Progress Bar */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '8px', marginBottom: '2.5rem' }}>
-        {[
-          { step: 1, label: 'Demographics', icon: User },
-          { step: 2, label: 'Economic Profile', icon: IndianRupee },
-          { step: 3, label: 'Circumstances', icon: HeartHandshake },
-          { step: 4, label: 'Document Proofs', icon: FileCheck2 }
-        ].map((item) => {
-          const Icon = item.icon;
-          const isActive = currentStep === item.step;
-          const isComplete = currentStep > item.step;
-
-          return (
-            <div
-              key={item.step}
-              onClick={() => item.step < currentStep && setCurrentStep(item.step)}
-              style={{
-                background: isActive ? '#FFFDF9' : (isComplete ? 'rgba(31, 122, 77, 0.06)' : 'var(--paper)'),
-                border: `1px solid ${isActive ? 'var(--seal-vermillion)' : (isComplete ? 'var(--ledger-green)' : 'var(--border)')}`,
-                borderRadius: '6px',
-                padding: '10px 12px',
-                display: 'flex',
-                alignItems: 'center',
-                gap: '8px',
-                cursor: isComplete ? 'pointer' : 'default',
-                transition: 'all 0.2s ease'
-              }}
-            >
-              <div
-                style={{
-                  width: '24px',
-                  height: '24px',
-                  borderRadius: '50%',
-                  background: isActive ? 'var(--seal-vermillion)' : (isComplete ? 'var(--ledger-green)' : 'var(--slate)'),
-                  color: 'white',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  fontSize: '11px',
-                  fontWeight: 700,
-                  flexShrink: 0
-                }}
-              >
-                {isComplete ? '✓' : item.step}
-              </div>
-              <div style={{ overflow: 'hidden' }}>
-                <div style={{ fontSize: '0.75rem', color: 'var(--slate)', textTransform: 'uppercase', letterSpacing: '0.04em' }}>Step {item.step}</div>
-                <div style={{ fontWeight: 600, fontSize: '0.85rem', color: 'var(--ink-navy)', whiteSpace: 'nowrap', textOverflow: 'ellipsis', overflow: 'hidden' }}>
-                  {item.label}
-                </div>
-              </div>
-            </div>
-          );
-        })}
-      </div>
-
-      {/* Step Content Container */}
-      <div className="card" style={{ padding: '2.25rem', boxShadow: '0 8px 32px rgba(11, 31, 58, 0.06)' }}>
-        {/* STEP 1: DEMOGRAPHICS */}
-        {currentStep === 1 && (
-          <div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '1.5rem', borderBottom: '1px solid var(--border)', paddingBottom: '1rem' }}>
-              <div style={{ background: 'rgba(184, 51, 42, 0.08)', color: 'var(--seal-vermillion)', padding: '8px', borderRadius: '6px' }}>
-                <User size={22} />
-              </div>
-              <div>
-                <h3 style={{ fontFamily: 'var(--font-display)', color: 'var(--ink-navy)', margin: 0, fontSize: '1.3rem' }}>
-                  Step 1: Basic Information
-                </h3>
-                <p style={{ color: 'var(--slate)', fontSize: '0.85rem', margin: 0 }}>
-                  Essential identity and residency attributes to filter state & district level entitlements.
-                </p>
-              </div>
-            </div>
-
-            <div className="profile-form">
-              <div className="form-group">
-                <label className="form-label">Full Name (as per Aadhaar)</label>
-                <input
-                  type="text"
-                  className="form-input"
-                  placeholder="e.g. Ramesh Patel"
-                  value={formData.full_name}
-                  onChange={e => handleChange('full_name', e.target.value)}
-                />
-              </div>
-
-              <div className="form-group">
-                <label className="form-label">Age (in years)</label>
-                <input
-                  type="number"
-                  className="form-input"
-                  min="1"
-                  max="120"
-                  value={formData.age}
-                  onChange={e => handleChange('age', parseInt(e.target.value, 10) || 0)}
-                />
-              </div>
-
-              <div className="form-group">
-                <label className="form-label">Gender</label>
-                <select
-                  className="form-select"
-                  value={formData.gender}
-                  onChange={e => handleChange('gender', e.target.value)}
-                >
-                  <option value="male">Male</option>
-                  <option value="female">Female</option>
-                  <option value="other">Transgender / Other</option>
-                </select>
-              </div>
-
-              <div className="form-group">
-                <label className="form-label">State of Domicile</label>
-                <select
-                  className="form-select"
-                  value={formData.state}
-                  onChange={e => handleChange('state', e.target.value)}
-                >
-                  {INDIAN_STATES.map(s => (
-                    <option key={s} value={s}>{s}</option>
-                  ))}
-                </select>
-              </div>
-
-              <div className="form-group">
-                <label className="form-label">District</label>
-                <input
-                  type="text"
-                  className="form-input"
-                  placeholder="e.g. Surat"
-                  value={formData.district}
-                  onChange={e => handleChange('district', e.target.value)}
-                />
-              </div>
-
-              <div className="form-group">
-                <label className="form-label">Postal Pincode</label>
-                <input
-                  type="text"
-                  className="form-input"
-                  maxLength={6}
-                  placeholder="e.g. 395007"
-                  value={formData.pincode}
-                  onChange={e => handleChange('pincode', e.target.value)}
-                />
-              </div>
-            </div>
-          </div>
-        )}
-
-        {/* STEP 2: ECONOMIC PROFILE */}
-        {currentStep === 2 && (
-          <div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '1.5rem', borderBottom: '1px solid var(--border)', paddingBottom: '1rem' }}>
-              <div style={{ background: 'rgba(184, 51, 42, 0.08)', color: 'var(--seal-vermillion)', padding: '8px', borderRadius: '6px' }}>
-                <IndianRupee size={22} />
-              </div>
-              <div>
-                <h3 style={{ fontFamily: 'var(--font-display)', color: 'var(--ink-navy)', margin: 0, fontSize: '1.3rem' }}>
-                  Step 2: Economic & Occupational Profile
-                </h3>
-                <p style={{ color: 'var(--slate)', fontSize: '0.85rem', margin: 0 }}>
-                  Used to evaluate income thresholds, asset ownership tests, and occupation-specific schemes.
-                </p>
-              </div>
-            </div>
-
-            <div className="profile-form">
-              <div className="form-group">
-                <label className="form-label">Primary Occupation</label>
-                <select
-                  className="form-select"
-                  value={formData.occupation}
-                  onChange={e => handleChange('occupation', e.target.value)}
-                >
-                  <option value="farmer">Farmer / Agriculture</option>
-                  <option value="artisan">Artisan / Traditional Craftsman (PM Vishwakarma)</option>
-                  <option value="daily_wage">Daily Wage Laborer (Unorganized / MGNREGA)</option>
-                  <option value="street_vendor">Street Vendor / Hawkers (PM SVANidhi)</option>
-                  <option value="self_employed">Self Employed / Micro-Enterprise (PMEGP / Mudra)</option>
-                  <option value="student">Student / Higher Education</option>
-                  <option value="salaried">Salaried Employee (Private / Formal)</option>
-                  <option value="unemployed">Unemployed Job Seeker</option>
-                  <option value="homemaker">Homemaker</option>
-                  <option value="retired">Retired / Senior Citizen</option>
-                </select>
-              </div>
-
-              <div className="form-group">
-                <label className="form-label">Total Annual Household Income (₹)</label>
-                <input
-                  type="number"
-                  className="form-input"
-                  step="10000"
-                  value={formData.income_annual}
-                  onChange={e => handleChange('income_annual', parseInt(e.target.value, 10) || 0)}
-                />
-                <span style={{ fontSize: '0.75rem', color: 'var(--slate)', marginTop: '4px', display: 'block' }}>
-                  ₹{(formData.income_annual || 0).toLocaleString('en-IN')} / annum
-                </span>
-              </div>
-
-              <div className="form-group">
-                <label className="form-label">Agricultural Land Holding</label>
-                <select
-                  className="form-select"
-                  value={formData.land_ownership}
-                  onChange={e => handleChange('land_ownership', e.target.value)}
-                >
-                  <option value="none">Landless / No Land</option>
-                  <option value="below_2_acres">Marginal Farmer (Below 2 Acres / 0.8 Hectare)</option>
-                  <option value="2_to_5_acres">Small Farmer (2 to 5 Acres)</option>
-                  <option value="above_5_acres">Medium / Large Farmer (Above 5 Acres)</option>
-                </select>
-              </div>
-
-              <div className="form-group">
-                <label className="form-label">Residential House Condition</label>
-                <select
-                  className="form-select"
-                  value={formData.house_ownership}
-                  onChange={e => handleChange('house_ownership', e.target.value)}
-                >
-                  <option value="kuccha">Kuccha House / Temporary Shelter (PMAY eligible)</option>
-                  <option value="pucca">Pucca House (Permanent structure)</option>
-                  <option value="rented">Rented Accommodation</option>
-                  <option value="none">Homeless</option>
-                </select>
-              </div>
-
-              <div className="form-group">
-                <label className="form-label">Habitation Area Type</label>
-                <select
-                  className="form-select"
-                  value={formData.area_type}
-                  onChange={e => handleChange('area_type', e.target.value)}
-                >
-                  <option value="rural">Rural Gram Panchayat</option>
-                  <option value="semi_urban">Semi-Urban Municipality</option>
-                  <option value="urban">Urban Municipal Corporation</option>
-                </select>
-              </div>
-
-              <div className="form-group">
-                <label className="form-label">Total Household Size</label>
-                <input
-                  type="number"
-                  className="form-input"
-                  min="1"
-                  max="20"
-                  value={formData.household_size}
-                  onChange={e => handleChange('household_size', parseInt(e.target.value, 10) || 1)}
-                />
-              </div>
-            </div>
-          </div>
-        )}
-
-        {/* STEP 3: RELEVANT CIRCUMSTANCES */}
-        {currentStep === 3 && (
-          <div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '1.5rem', borderBottom: '1px solid var(--border)', paddingBottom: '1rem' }}>
-              <div style={{ background: 'rgba(184, 51, 42, 0.08)', color: 'var(--seal-vermillion)', padding: '8px', borderRadius: '6px' }}>
-                <HeartHandshake size={22} />
-              </div>
-              <div>
-                <h3 style={{ fontFamily: 'var(--font-display)', color: 'var(--ink-navy)', margin: 0, fontSize: '1.3rem' }}>
-                  Step 3: Social Category & Circumstances
-                </h3>
-                <p style={{ color: 'var(--slate)', fontSize: '0.85rem', margin: 0 }}>
-                  Special targeted welfare provisions (reservations, affirmative subsidies, disability entitlements).
-                </p>
-              </div>
-            </div>
-
-            <div className="form-group" style={{ marginBottom: '1.5rem' }}>
-              <label className="form-label">Social Category</label>
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(130px, 1fr))', gap: '8px' }}>
-                {[
-                  { id: 'general', label: 'General' },
-                  { id: 'ews', label: 'EWS' },
-                  { id: 'obc', label: 'OBC' },
-                  { id: 'sc', label: 'SC' },
-                  { id: 'st', label: 'ST' }
-                ].map(c => (
-                  <button
-                    key={c.id}
-                    type="button"
-                    onClick={() => handleChange('category', c.id)}
-                    style={{
-                      padding: '10px',
-                      borderRadius: '4px',
-                      border: `1px solid ${formData.category === c.id ? 'var(--seal-vermillion)' : 'var(--border)'}`,
-                      background: formData.category === c.id ? 'rgba(184, 51, 42, 0.08)' : 'var(--paper)',
-                      fontWeight: 600,
-                      color: formData.category === c.id ? 'var(--seal-vermillion)' : 'var(--ink-navy)',
-                      cursor: 'pointer'
-                    }}
-                  >
-                    {c.label}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '12px', background: 'var(--paper)', padding: '1.25rem', borderRadius: '6px', border: '1px solid var(--border)' }}>
-              <label style={{ display: 'flex', alignItems: 'center', gap: '10px', cursor: 'pointer' }}>
-                <input
-                  type="checkbox"
-                  className="form-checkbox"
-                  checked={formData.bpl_card}
-                  onChange={e => handleChange('bpl_card', e.target.checked)}
-                />
-                <div>
-                  <div style={{ fontWeight: 600, fontSize: '0.9rem', color: 'var(--ink-navy)' }}>Holds BPL / NFSA Ration Card (Antyodaya / Priority)</div>
-                  <div style={{ fontSize: '0.75rem', color: 'var(--slate)' }}>Unlocks PM Garib Kalyan Anna Yojana, subsidized housing, and Ayushman Bharat health coverage.</div>
-                </div>
-              </label>
-
-              <label style={{ display: 'flex', alignItems: 'center', gap: '10px', cursor: 'pointer' }}>
-                <input
-                  type="checkbox"
-                  className="form-checkbox"
-                  checked={formData.disability}
-                  onChange={e => handleChange('disability', e.target.checked)}
-                />
-                <div>
-                  <div style={{ fontWeight: 600, fontSize: '0.9rem', color: 'var(--ink-navy)' }}>Person with Benchmark Disability (PwD &gt; 40%)</div>
-                  <div style={{ fontSize: '0.75rem', color: 'var(--slate)' }}>UDID Cardholder or medical certificate holder for dedicated assistance schemes.</div>
-                </div>
-              </label>
-
-              <label style={{ display: 'flex', alignItems: 'center', gap: '10px', cursor: 'pointer' }}>
-                <input
-                  type="checkbox"
-                  className="form-checkbox"
-                  checked={formData.is_student}
-                  onChange={e => handleChange('is_student', e.target.checked)}
-                />
-                <div>
-                  <div style={{ fontWeight: 600, fontSize: '0.9rem', color: 'var(--ink-navy)' }}>Enrolled Student (Pre-Matric / Post-Matric / Higher Ed)</div>
-                  <div style={{ fontSize: '0.75rem', color: 'var(--slate)' }}>Matches scholarships, fee waivers, laptops, and stipend programmes.</div>
-                </div>
-              </label>
-            </div>
-          </div>
-        )}
-
-        {/* STEP 4: DOCUMENT READINESS */}
-        {currentStep === 4 && (
-          <div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '1.5rem', borderBottom: '1px solid var(--border)', paddingBottom: '1rem' }}>
-              <div style={{ background: 'rgba(184, 51, 42, 0.08)', color: 'var(--seal-vermillion)', padding: '8px', borderRadius: '6px' }}>
-                <FileCheck2 size={22} />
-              </div>
-              <div>
-                <h3 style={{ fontFamily: 'var(--font-display)', color: 'var(--ink-navy)', margin: 0, fontSize: '1.3rem' }}>
-                  Step 4: Verification Readiness
-                </h3>
-                <p style={{ color: 'var(--slate)', fontSize: '0.85rem', margin: 0 }}>
-                  Confirm documents currently available in your possession. You can upload digital copies in your Document Vault anytime.
-                </p>
-              </div>
-            </div>
-
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: '12px' }}>
-              {[
-                { field: 'has_aadhaar', label: 'Aadhaar Card (Linked to Mobile & Bank)', required: true },
-                { field: 'has_income_cert', label: 'Income Certificate (Revenue Authority)', required: true },
-                { field: 'has_caste_cert', label: 'Caste / EWS Certificate (If applicable)', required: false },
-                { field: 'has_land_record', label: 'Land Records (7/12 RoR / Khasra-Khatauni)', required: false },
-                { field: 'has_ration_card', label: 'Ration Card (NFSA / BPL / APL)', required: false },
-                { field: 'has_bank_account', label: 'Active Bank Passbook (DBT Seeded)', required: true }
-              ].map(doc => (
-                <div
-                  key={doc.field}
-                  onClick={() => handleChange(doc.field, !formData[doc.field])}
-                  style={{
-                    padding: '14px',
-                    borderRadius: '6px',
-                    border: `1px solid ${formData[doc.field] ? 'var(--ledger-green)' : 'var(--border)'}`,
-                    background: formData[doc.field] ? 'rgba(31, 122, 77, 0.05)' : 'var(--paper)',
-                    cursor: 'pointer',
-                    display: 'flex',
-                    alignItems: 'flex-start',
-                    gap: '10px'
-                  }}
-                >
-                  <input
-                    type="checkbox"
-                    className="form-checkbox"
-                    style={{ marginTop: '3px' }}
-                    checked={formData[doc.field]}
-                    onChange={() => {}} // Handled by container
-                  />
-                  <div>
-                    <div style={{ fontWeight: 600, fontSize: '0.85rem', color: 'var(--ink-navy)' }}>
-                      {doc.label}
-                    </div>
-                    <div style={{ fontSize: '0.75rem', color: formData[doc.field] ? 'var(--ledger-green)' : 'var(--slate)', marginTop: '2px' }}>
-                      {formData[doc.field] ? '✓ Available for Verification' : '○ Not Available Yet'}
-                    </div>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
-        )}
-
-        {/* Wizard Footer Navigation */}
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '2.5rem', paddingTop: '1.5rem', borderTop: '1px solid var(--border)' }}>
-          {currentStep > 1 ? (
-            <button
-              type="button"
-              onClick={prevStep}
-              className="btn btn-secondary"
-              style={{ display: 'flex', alignItems: 'center', gap: '6px' }}
-            >
-              <ArrowLeft size={16} /> Back
-            </button>
-          ) : <div />}
-
-          {currentStep < 4 ? (
-            <button
-              type="button"
-              onClick={nextStep}
-              className="btn btn-primary"
-              style={{ display: 'flex', alignItems: 'center', gap: '6px' }}
-            >
-              Continue to Step {currentStep + 1} <ArrowRight size={16} />
-            </button>
-          ) : (
-            <button
-              type="button"
-              onClick={handleFindBenefits}
-              disabled={isScanning}
-              className="btn btn-primary"
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: '8px',
-                padding: '12px 24px',
-                fontSize: '1rem',
-                boxShadow: '0 4px 16px rgba(184, 51, 42, 0.3)'
-              }}
-            >
-              <Sparkles size={18} color="var(--brass-gold)" /> Find My Benefits →
-            </button>
-          )}
+    <div style={{ maxWidth: '760px', margin: '0 auto' }}>
+      <header className="page-header">
+        <div>
+          <h1 className="page-title">Find my benefits</h1>
+          <p className="page-description">Three short steps. Leave a question empty if you are not sure.</p>
         </div>
-      </div>
+      </header>
 
-      {/* SCANNING RADAR MODAL OVERLAY */}
-      {isScanning && (
-        <div style={{
-          position: 'fixed',
-          top: 0,
-          left: 0,
-          right: 0,
-          bottom: 0,
-          background: 'rgba(11, 31, 58, 0.85)',
-          backdropFilter: 'blur(6px)',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          zIndex: 99999,
-          padding: '1rem'
-        }}>
-          <div className="card" style={{ maxWidth: '480px', width: '100%', textAlign: 'center', padding: '2.5rem', background: '#FFFDF9' }}>
-            <div
-              style={{
-                width: '64px',
-                height: '64px',
-                borderRadius: '50%',
-                background: 'rgba(184, 51, 42, 0.1)',
-                color: 'var(--seal-vermillion)',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                margin: '0 auto 1.25rem auto',
-                animation: 'spin 3s linear infinite'
-              }}
-            >
-              <Sparkles size={32} />
-            </div>
+      <ol className="step-list">
+        {STEPS.map((s, i) => (
+          <li key={s.title} aria-current={i === step ? 'step' : undefined}>
+            <button type="button" disabled={i >= step} onClick={() => goTo(i)}><span>{i + 1}</span> {s.title}</button>
+          </li>
+        ))}
+      </ol>
 
-            <h3 style={{ fontFamily: 'var(--font-display)', fontSize: '1.4rem', color: 'var(--ink-navy)', margin: '0 0 8px 0' }}>
-              Authoritative Welfare Matching
-            </h3>
-
-            <p style={{ color: 'var(--slate)', fontSize: '0.85rem', marginBottom: '1.5rem', minHeight: '40px' }}>
-              {scanStages[scanStepIndex]}
-            </p>
-
-            {/* Progress Bar */}
-            <div style={{ height: '6px', background: 'var(--border)', borderRadius: '3px', overflow: 'hidden' }}>
-              <div
-                style={{
-                  height: '100%',
-                  background: 'var(--seal-vermillion)',
-                  width: `${((scanStepIndex + 1) / scanStages.length) * 100}%`,
-                  transition: 'width 0.4s ease'
-                }}
-              />
-            </div>
-          </div>
+      <form className="card" onSubmit={submit} noValidate>
+        <h2 className="section-title">{STEPS[step].title}</h2>
+        <div className="detail-grid" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(min(260px, 100%), 1fr))', gap: '4px 20px' }}>
+          {STEPS[step].fields.map(f => {
+            const id = `q-${f.name}`;
+            const shared = {
+              id, value: valueOf(f.name), 'aria-invalid': Boolean(errors[f.name]), 'aria-describedby': `${id}-note`,
+              onChange: e => { setEdits({ ...edits, [f.name]: e.target.value }); setErrors({ ...errors, [f.name]: undefined }); }
+            };
+            return (
+              <div key={f.name} className="form-group">
+                <label className="form-label" htmlFor={id}>{f.label}{f.required && <span aria-hidden="true"> *</span>}</label>
+                {f.options
+                  ? <select {...shared} className="form-select"><option value="">{f.required ? 'Choose' : 'Not sure'}</option>{f.options.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select>
+                  : <input {...shared} type={f.type || 'text'} inputMode={f.name === 'pincode' ? 'numeric' : undefined} min={f.min} max={f.type ? f.max : undefined} maxLength={f.type ? undefined : f.max} className="form-input" />}
+                <div id={`${id}-note`} className="muted" style={{ marginTop: '4px', color: errors[f.name] ? 'var(--seal-vermillion)' : undefined }}>
+                  {errors[f.name] || (f.name === 'income_annual' && Number(valueOf(f.name)) > 0 ? `${formatINR(valueOf(f.name))} a year` : f.hint)}
+                </div>
+              </div>
+            );
+          })}
         </div>
-      )}
+        <div style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: '10px', marginTop: '1rem' }}>
+          {step > 0 ? <button type="button" className="btn btn-secondary" onClick={() => goTo(step - 1)}><ArrowLeft size={16} /> Back</button> : <span />}
+          <button type="submit" className="btn btn-primary" disabled={saving}>
+            {step < STEPS.length - 1 ? <>Continue <ArrowRight size={16} /></> : <><Search size={16} /> {saving ? 'Saving…' : 'Find my benefits'}</>}
+          </button>
+        </div>
+      </form>
     </div>
   );
 }

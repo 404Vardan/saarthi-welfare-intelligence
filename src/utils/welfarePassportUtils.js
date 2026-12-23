@@ -48,18 +48,11 @@ export const INDIAN_STATES_AND_UTS = [
   'Puducherry'
 ];
 
-export const TRI_STATE_OPTIONS = [
-  { value: 'yes', label: 'Yes' },
-  { value: 'no', label: 'No' },
-  { value: 'not_sure', label: 'Not sure' },
-  { value: 'prefer_not_to_say', label: 'Prefer not to answer' }
-];
-
 /**
  * Weighted, Relevance-Aware Profile Completeness Engine
  * Does NOT penalize citizens for irrelevant optional fields.
  */
-export function calculatePassportCompleteness(profile = {}, evaluations = []) {
+export function calculatePassportCompleteness(profile = {}) {
   if (!profile) return { percentage: 0, level: 'low', summary: 'Profile not started', suggestions: [] };
 
   let score = 0;
@@ -84,7 +77,7 @@ export function calculatePassportCompleteness(profile = {}, evaluations = []) {
     suggestions.push({
       field: 'income_annual',
       section: 'economic',
-      label: 'Annual Household Income',
+      label: 'Your Annual Income',
       impact: 'High Impact (unblocks income-capped schemes)'
     });
   }
@@ -127,40 +120,20 @@ export function calculatePassportCompleteness(profile = {}, evaluations = []) {
   }
   score += sectorPoints;
 
-  // Tier 4: Existing Benefits & Scheme Readiness (Weight: 10 points)
-  let schemePoints = 0;
-  if (Array.isArray(profile.existing_benefits) && profile.existing_benefits.length > 0) {
-    schemePoints += 6;
-  } else {
-    suggestions.push({
-      field: 'existing_benefits',
-      section: 'existing_benefits',
-      label: 'Existing Government Benefits',
-      impact: 'Avoids duplicate recommendations'
-    });
-  }
-
-  // Check if any evaluated schemes are blocked by missing data
-  const blockedSchemesCount = evaluations.filter(e => e.status === 'insufficient_data').length;
-  if (blockedSchemesCount === 0 && evaluations.length > 0) {
-    schemePoints += 4;
-  }
-  score += schemePoints;
-
-  // Clamp 0 to 100
-  const finalPercentage = Math.min(100, Math.max(10, Math.round(score)));
+  // The three tiers add up to 90 points
+  const finalPercentage = Math.min(100, Math.round((score / 90) * 100));
 
   let summary = 'Basic Profile Started';
   let level = 'low';
 
   if (finalPercentage >= 80) {
-    summary = 'Your profile contains enough verified information for authoritative welfare evaluations.';
+    summary = 'Your profile has enough information for reliable eligibility checks.';
     level = 'high';
   } else if (finalPercentage >= 55) {
-    summary = 'Your profile qualifies for initial checks. Adding recommended fields will unlock more specific schemes.';
+    summary = 'Your profile covers the first checks. The suggested answers will settle more schemes.';
     level = 'medium';
   } else {
-    summary = 'Complete recommended fields to enable accurate welfare matching.';
+    summary = 'Answer the suggested questions so schemes can be checked accurately.';
     level = 'low';
   }
 
@@ -171,6 +144,23 @@ export function calculatePassportCompleteness(profile = {}, evaluations = []) {
     suggestions: suggestions.slice(0, 3)
   };
 }
+
+const SECTION_FIELDS = {
+  basic: ['full_name', 'age', 'gender', 'state', 'district', 'pincode', 'marital_status', 'taluka_block', 'area_type'],
+  social: ['category', 'minority_status', 'disability', 'disability_percentage'],
+  household: ['household_size', 'is_woman_head'],
+  agriculture: ['land_ownership', 'land_holding_acres', 'farmer_type', 'irrigation_type', 'crop_category', 'is_farmer', 'is_farmer_involved', 'owns_livestock', 'is_fisherfolk'],
+  education: ['education', 'education_level', 'is_student', 'institution_type', 'course_type', 'is_first_generation_learner', 'receives_scholarship'],
+  employment: ['job_seeker', 'is_entrepreneur', 'has_vocational_training', 'has_labour_card', 'eshram_registered'],
+  housing: ['house_ownership', 'housing_type', 'has_electricity', 'has_drinking_water', 'has_toilet', 'has_lpg_connection'],
+  health: ['has_health_insurance', 'has_pmjay_or_state_cover', 'is_pregnant_or_lactating'],
+  financial: ['bank_account', 'jan_dhan_account', 'has_pension_enrolment'],
+  benefits: ['existing_benefits']
+};
+
+/** Section of the Welfare Passport where a field is edited */
+export const sectionOfField = field =>
+  Object.keys(SECTION_FIELDS).find(section => SECTION_FIELDS[section].includes(field)) || 'economic';
 
 /**
  * Analyzes evaluated schemes to find high-yield missing attributes.
@@ -211,28 +201,8 @@ export function analyzeMissingSchemeAttributes(evaluations = [], profile = {}) {
   // Map to friendly profile sections and input types
   const prioritized = Array.from(fieldToSchemes.values()).map(item => {
     const cleanField = item.field.replace(/^(citizen|household)\./, '');
-    let section = 'economic';
-    let inputType = 'text';
-
-    if (['income_annual', 'household.income_annual', 'income_individual'].includes(item.field)) {
-      section = 'economic';
-      inputType = 'number';
-    } else if (['land_ownership', 'farmer_type', 'is_farmer', 'land_holding_acres'].includes(cleanField)) {
-      section = 'agriculture';
-      inputType = 'select';
-    } else if (['education', 'education_level', 'is_student'].includes(cleanField)) {
-      section = 'education';
-      inputType = 'select';
-    } else if (['disability', 'disability_percentage'].includes(cleanField)) {
-      section = 'social';
-      inputType = 'select';
-    } else if (['house_ownership', 'housing_type'].includes(cleanField)) {
-      section = 'housing';
-      inputType = 'select';
-    } else if (['bpl_card', 'ration_card_type'].includes(cleanField)) {
-      section = 'economic';
-      inputType = 'select';
-    }
+    const section = sectionOfField(cleanField);
+    const inputType = ['age', 'income_annual', 'land_holding_acres', 'disability_percentage', 'household_size'].includes(cleanField) ? 'number' : 'select';
 
     return {
       ...item,

@@ -1,425 +1,163 @@
-import React, { useRef, useState } from 'react';
-import {
-  UploadCloud,
-  CheckCircle2,
-  FileText,
-  Plus,
-  Check,
-  AlertTriangle,
-  Clock,
-  ShieldCheck,
-  ExternalLink,
-  Eye,
-  Trash2,
-  X
-} from 'lucide-react';
+import React, { useState } from 'react';
+import { ExternalLink, FileText, Plus } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { DocumentsAPI } from '../../api/documentsApi';
+import { useToast } from '../../components/common/ToastNotification';
+import Modal from '../../components/common/Modal';
+import { EmptyState } from '../../components/common/PageStates';
+import { documentStatusInfo, expiryText, missingDocuments } from '../../utils/citizenStatus';
+
+const CATEGORIES = [
+  ['identity', 'Identity'], ['income', 'Income'], ['land', 'Land'], ['financial', 'Bank'],
+  ['household', 'Ration and family'], ['category', 'Caste or category'], ['disability', 'Disability'], ['education', 'Education']
+];
+const guessCategory = name => {
+  const n = name.toLowerCase();
+  if (/income|salary/.test(n)) return 'income';
+  if (/land|7\/12|khasra|ror/.test(n)) return 'land';
+  if (/bank|passbook|account/.test(n)) return 'financial';
+  if (/ration|bpl|family/.test(n)) return 'household';
+  if (/caste|category|ews|tribe/.test(n)) return 'category';
+  if (/disab|udid/.test(n)) return 'disability';
+  if (/mark|school|college|enrol|admission|bonafide|fee|degree/.test(n)) return 'education';
+  return 'identity';
+};
+
+function UploadForm({ initial, onClose }) {
+  const { uploadDocument } = useAuth();
+  const { showToast } = useToast();
+  const [form, setForm] = useState({ name: '', category: 'identity', docNumber: '', expiryDate: '', ...initial });
+  const [file, setFile] = useState(null);
+  const [error, setError] = useState('');
+  const [saving, setSaving] = useState(false);
+  const bind = field => ({ id: `doc-${field}`, value: form[field], onChange: e => setForm({ ...form, [field]: e.target.value }) });
+
+  const submit = async e => {
+    e.preventDefault();
+    if (saving) return;
+    const problem = DocumentsAPI.validateFile(file);
+    if (problem) return setError(problem);
+    setSaving(true);
+    setError('');
+    try {
+      const doc = await uploadDocument(file, { name: form.name.trim(), category: form.category, docNumber: form.docNumber.trim() || null, expiryDate: form.expiryDate || null });
+      showToast(`${doc.name} was uploaded.`, 'success');
+      onClose();
+    } catch (err) {
+      setError(err.message);
+      setSaving(false);
+    }
+  };
+
+  return (
+    <Modal title="Upload a document" onClose={onClose} maxWidth={520}>
+      <form onSubmit={submit}>
+        <div className="form-group">
+          <label className="form-label" htmlFor="doc-name">Document name</label>
+          <input {...bind('name')} className="form-input" required maxLength={150} placeholder="Income Certificate" onBlur={() => !initial && setForm(f => ({ ...f, category: guessCategory(f.name) }))} />
+        </div>
+        <div className="form-group">
+          <label className="form-label" htmlFor="doc-category">Kind of document</label>
+          <select {...bind('category')} className="form-select">{CATEGORIES.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select>
+        </div>
+        <div className="form-group">
+          <label className="form-label" htmlFor="doc-docNumber">Certificate number (optional)</label>
+          <input {...bind('docNumber')} className="form-input" maxLength={80} />
+        </div>
+        <div className="form-group">
+          <label className="form-label" htmlFor="doc-expiryDate">Expiry date (leave empty if it does not expire)</label>
+          <input {...bind('expiryDate')} type="date" className="form-input" />
+        </div>
+        <div className="form-group">
+          <label className="form-label" htmlFor="doc-file">File (PDF, JPG, PNG or WebP, up to 10 MB)</label>
+          <input id="doc-file" type="file" className="form-input" accept=".pdf,.jpg,.jpeg,.png,.webp" onChange={e => { setFile(e.target.files?.[0] || null); setError(''); }} />
+        </div>
+        {error && <div className="error-note" role="alert">{error}</div>}
+        <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px' }}>
+          <button type="button" className="btn btn-secondary btn-sm" onClick={onClose}>Cancel</button>
+          <button type="submit" className="btn btn-primary btn-sm" disabled={saving}>{saving ? 'Uploading…' : 'Upload'}</button>
+        </div>
+      </form>
+    </Modal>
+  );
+}
 
 export default function CitizenDocuments() {
-  const { documents, uploadDocument, evaluations } = useAuth();
-  const fileInputRef = useRef(null);
-  const [uploadToast, setUploadToast] = useState('');
-  const [activeCategory, setActiveCategory] = useState('all');
-  const [previewDoc, setPreviewDoc] = useState(null);
-  const [isUploadModalOpen, setIsUploadModalOpen] = useState(false);
+  const { documents, evaluations, isDemo } = useAuth();
+  const [category, setCategory] = useState('all');
+  const [upload, setUpload] = useState(null);
 
-  // New Upload Form State
-  const [docCategory, setDocCategory] = useState('income');
-  const [docName, setDocName] = useState('');
-  const [docNumber, setDocNumber] = useState('');
-  const [docExpiryDate, setDocExpiryDate] = useState('');
-  const [selectedFile, setSelectedFile] = useState(null);
-
-  const eligibleSchemes = evaluations.filter(e => e.status === 'eligible');
-  const readinessScore = DocumentsAPI.calculateReadinessScore(documents, eligibleSchemes);
-
-  const categories = [
-    { id: 'all', label: 'All Proofs' },
-    { id: 'identity', label: 'Identity & e-KYC' },
-    { id: 'income', label: 'Income & Revenue' },
-    { id: 'land', label: 'Land & Assets' },
-    { id: 'financial', label: 'Banking & DBT' },
-    { id: 'household', label: 'Ration & Family' },
-    { id: 'category', label: 'Social Category' }
-  ];
-
-  const filteredDocs = activeCategory === 'all'
-    ? documents
-    : documents.filter(d => d.category === activeCategory);
-
-  const handleModalUpload = async (e) => {
-    e.preventDefault();
-    if (!selectedFile && !docName) return;
-
-    const file = selectedFile || { name: `${docName || 'Document'}.pdf`, size: 1200000, type: 'application/pdf' };
-    const metadata = {
-      name: docName || file.name,
-      category: docCategory,
-      docNumber: docNumber || `DOC-${Math.floor(100000 + Math.random() * 900000)}`,
-      expiryDate: docExpiryDate || null
-    };
-
-    const newDoc = await uploadDocument(file, metadata);
-    setUploadToast(`✓ Successfully indexed "${newDoc.name}" into your secure vault.`);
-    setTimeout(() => setUploadToast(''), 4000);
-
-    // Reset Form
-    setIsUploadModalOpen(false);
-    setSelectedFile(null);
-    setDocName('');
-    setDocNumber('');
-    setDocExpiryDate('');
-  };
+  const missing = missingDocuments(evaluations);
+  const shown = category === 'all' ? documents : documents.filter(d => d.category === category);
+  const verified = documents.filter(d => ['verified', 'expiring_soon'].includes(d.status)).length;
 
   return (
     <div>
       <header className="page-header">
         <div>
-          <h1 className="page-title">Citizen Document Locker</h1>
-          <p className="page-description">
-            Secure, reusable repository for eligibility verifications. Upload once, verify automatically across 100+ schemes.
-          </p>
+          <h1 className="page-title">Document Vault</h1>
+          <p className="page-description">Keep your proofs in one place. Saarthi checks them against each scheme's list.</p>
         </div>
-        <button
-          onClick={() => setIsUploadModalOpen(true)}
-          className="btn btn-primary btn-sm"
-          style={{ display: 'flex', alignItems: 'center', gap: '6px' }}
-        >
-          <Plus size={16} /> Upload New Proof
-        </button>
+        <button type="button" className="btn btn-primary btn-sm" onClick={() => setUpload({})}><Plus size={16} /> Upload document</button>
       </header>
 
-      {uploadToast && (
-        <div style={{ background: 'rgba(31,122,77,0.1)', color: 'var(--ledger-green)', padding: '12px 16px', borderRadius: '4px', border: '1px solid rgba(31,122,77,0.3)', marginBottom: '1.5rem', fontWeight: 600, fontSize: '0.85rem' }}>
-          {uploadToast}
-        </div>
-      )}
-
-      {/* Document Health & Readiness Summary Banner */}
-      <div className="card" style={{ marginBottom: '1.5rem', background: '#FFFDF9', borderLeft: '4px solid var(--brass-gold)', padding: '1.5rem' }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '1.25rem' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '1rem' }}>
-            <div style={{
-              width: '56px',
-              height: '56px',
-              borderRadius: '50%',
-              background: 'rgba(212, 160, 23, 0.12)',
-              color: 'var(--brass-gold)',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              fontSize: '1.2rem',
-              fontWeight: 800,
-              fontFamily: 'var(--font-mono)'
-            }}>
-              {readinessScore}%
-            </div>
-            <div>
-              <h3 style={{ fontFamily: 'var(--font-display)', color: 'var(--ink-navy)', margin: '0 0 4px 0', fontSize: '1.15rem' }}>
-                Application Readiness Score
-              </h3>
-              <p style={{ color: 'var(--slate)', fontSize: '0.85rem', margin: 0 }}>
-                {readinessScore >= 80 ? 'Excellent! Your vault contains sufficient verified proofs for immediate submission.' : 'Upload missing income and revenue certificates to achieve 100% instant verification.'}
-              </p>
-            </div>
-          </div>
-
-          <div style={{ display: 'flex', gap: '8px' }}>
-            <span className="badge badge-eligible" style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
-              <CheckCircle2 size={12} /> {documents.filter(d => d.status === 'verified').length} Verified Proofs
-            </span>
-            {documents.some(d => d.status === 'expiring_soon' || (d.daysToExpiry && d.daysToExpiry <= 30)) && (
-              <span className="badge badge-nearly" style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
-                <AlertTriangle size={12} /> Expiry Notice
-              </span>
-            )}
-          </div>
-        </div>
+      <div className="stats-grid" style={{ marginBottom: '1.5rem' }}>
+        <div className="stat-card"><div className="stat-value">{DocumentsAPI.calculateReadinessScore(documents)}%</div><div className="stat-label">Readiness across identity, income, land, bank and ration proofs</div></div>
+        <div className="stat-card"><div className="stat-value">{verified} of {documents.length}</div><div className="stat-label">Verified by an official</div></div>
+        <div className="stat-card"><div className="stat-value">{missing.length}</div><div className="stat-label">Still needed for your matches</div></div>
       </div>
 
-      {/* Categories Filter Tabs */}
-      <div style={{ display: 'flex', gap: '8px', overflowX: 'auto', marginBottom: '1.5rem', paddingBottom: '4px' }}>
-        {categories.map(c => (
-          <button
-            key={c.id}
-            onClick={() => setActiveCategory(c.id)}
-            className={`filter-chip ${activeCategory === c.id ? 'active' : ''}`}
-            style={{ whiteSpace: 'nowrap' }}
-          >
-            {c.label}
-          </button>
+      {missing.length > 0 && (
+        <section className="card" style={{ marginBottom: '1.5rem' }}>
+          <h2 className="section-title">Still needed</h2>
+          <div className="stack">
+            {missing.slice(0, 5).map(d => (
+              <div key={d.name} className="list-row">
+                <div><strong>{d.name}</strong><div className="muted">{d.schemes.length} matching scheme{d.schemes.length === 1 ? '' : 's'} ask{d.schemes.length === 1 ? 's' : ''} for it</div></div>
+                <button type="button" className="btn btn-secondary btn-sm" onClick={() => setUpload({ name: d.name, category: guessCategory(d.name) })}>Upload</button>
+              </div>
+            ))}
+            {missing.length > 5 && <p className="muted">And {missing.length - 5} more, listed on each scheme's page.</p>}
+          </div>
+        </section>
+      )}
+
+      <div className="chip-row">
+        {[['all', 'All'], ...CATEGORIES].map(([id, label]) => (
+          <button key={id} type="button" className={`filter-chip ${category === id ? 'active' : ''}`} aria-pressed={category === id} onClick={() => setCategory(id)}>{label}</button>
         ))}
       </div>
 
-      {/* Documents Grid */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(320px, 1fr))', gap: '1rem', marginBottom: '2rem' }}>
-        {filteredDocs.map(doc => {
-          const isExpiring = doc.status === 'expiring_soon' || (doc.daysToExpiry && doc.daysToExpiry <= 30);
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(290px, 100%), 1fr))', gap: '1rem' }}>
+        {shown.map(doc => {
+          const status = documentStatusInfo(doc.status);
           return (
-            <div
-              key={doc.id}
-              className="card"
-              style={{
-                padding: '1.25rem',
-                borderTop: `3px solid ${isExpiring ? 'var(--brass-gold)' : (doc.status === 'verified' ? 'var(--ledger-green)' : 'var(--border)')}`,
-                display: 'flex',
-                flexDirection: 'column',
-                justifyContent: 'space-between'
-              }}
-            >
-              <div>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '10px' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                    <div style={{ background: 'var(--paper)', padding: '8px', borderRadius: '4px', border: '1px solid var(--border)' }}>
-                      <FileText size={20} color="var(--seal-vermillion)" />
-                    </div>
-                    <div>
-                      <h4 style={{ fontFamily: 'var(--font-display)', fontSize: '0.98rem', color: 'var(--ink-navy)', margin: 0 }}>
-                        {doc.name}
-                      </h4>
-                      <div style={{ fontSize: '0.75rem', fontFamily: 'var(--font-mono)', color: 'var(--slate)', marginTop: '2px' }}>
-                        {doc.docNumber || 'DOC-VERIFIED'}
-                      </div>
-                    </div>
-                  </div>
-
-                  {doc.status === 'verified' && !isExpiring ? (
-                    <span className="badge badge-eligible" style={{ fontSize: '10px' }}>Verified</span>
-                  ) : isExpiring ? (
-                    <span className="badge badge-nearly" style={{ fontSize: '10px' }}>
-                      Expiring in {doc.daysToExpiry || 23}d
-                    </span>
-                  ) : (
-                    <span className="badge" style={{ fontSize: '10px', background: 'var(--paper)', color: 'var(--slate)' }}>Pending</span>
-                  )}
-                </div>
-
-                <div style={{ fontSize: '0.8rem', color: 'var(--slate)', marginBottom: '12px', lineHeight: 1.4 }}>
-                  <div><strong>Authority:</strong> {doc.issuingAuthority || 'Government Revenue Dept'}</div>
-                  <div><strong>File Info:</strong> {doc.size || '1.4 MB'} · Indexed {doc.uploadedAt}</div>
-                  {doc.expiryDate && (
-                    <div><strong>Valid Until:</strong> {doc.expiryDate}</div>
-                  )}
+            <article key={doc.id} className="card" style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+              <div style={{ display: 'flex', gap: '10px' }}>
+                <FileText size={20} color="var(--seal-vermillion)" style={{ flexShrink: 0, marginTop: '3px' }} />
+                <div style={{ minWidth: 0 }}>
+                  <h2 style={{ fontSize: '1rem', overflowWrap: 'anywhere' }}>{doc.name}</h2>
+                  {doc.docNumber && <div className="muted" style={{ fontFamily: 'var(--font-mono)', overflowWrap: 'anywhere' }}>{doc.docNumber}</div>}
                 </div>
               </div>
-
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', paddingTop: '10px', borderTop: '1px solid var(--border)' }}>
-                <button
-                  type="button"
-                  onClick={() => setPreviewDoc(doc)}
-                  className="btn btn-secondary btn-sm"
-                  style={{ display: 'flex', alignItems: 'center', gap: '4px', fontSize: '0.75rem', padding: '4px 8px' }}
-                >
-                  <Eye size={13} /> View Proof
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => {
-                    setDocName(doc.name);
-                    setDocCategory(doc.category || 'income');
-                    setDocNumber(doc.docNumber || '');
-                    setIsUploadModalOpen(true);
-                  }}
-                  style={{ background: 'none', border: 'none', color: 'var(--seal-vermillion)', fontSize: '0.78rem', cursor: 'pointer', fontWeight: 600 }}
-                >
-                  Update File →
-                </button>
+              <div><span className={`badge ${status.badge}`}>{status.label}</span></div>
+              <div className="muted" style={{ flex: 1 }}>
+                <div>Added {doc.uploadedAt}{doc.size ? `, ${doc.size}` : ''}</div>
+                {doc.issuingAuthority && <div>Issued by {doc.issuingAuthority}</div>}
+                {doc.expiryDate && <div>Valid until {doc.expiryDate} ({expiryText(doc)})</div>}
               </div>
-            </div>
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
+                {doc.fileUrl && doc.fileUrl !== '#' && <a href={doc.fileUrl} target="_blank" rel="noopener noreferrer" className="btn btn-secondary btn-sm"><ExternalLink size={13} /> Open file</a>}
+                <button type="button" className="btn btn-secondary btn-sm" onClick={() => setUpload({ name: doc.name, category: doc.category || 'identity', docNumber: doc.docNumber || '' })}>Upload new copy</button>
+              </div>
+            </article>
           );
         })}
       </div>
+      {shown.length === 0 && <EmptyState title="No documents here">Upload a PDF or photo of your certificate to add it.</EmptyState>}
+      {isDemo && <p className="muted" style={{ marginTop: '1rem' }}>Demo uploads keep the document details in this browser. The file itself is not stored.</p>}
 
-      {/* UPLOAD MODAL */}
-      {isUploadModalOpen && (
-        <div style={{
-          position: 'fixed',
-          top: 0,
-          left: 0,
-          right: 0,
-          bottom: 0,
-          background: 'rgba(11, 31, 58, 0.65)',
-          backdropFilter: 'blur(4px)',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          zIndex: 9999,
-          padding: '1rem'
-        }}>
-          <div className="card" style={{ maxWidth: '520px', width: '100%', padding: '2rem', position: 'relative' }}>
-            <button
-              onClick={() => setIsUploadModalOpen(false)}
-              style={{ position: 'absolute', top: '16px', right: '16px', background: 'none', border: 'none', cursor: 'pointer', color: 'var(--slate)' }}
-            >
-              <X size={18} />
-            </button>
-
-            <h3 style={{ fontFamily: 'var(--font-display)', color: 'var(--ink-navy)', margin: '0 0 6px 0' }}>
-              Upload Official Verification Proof
-            </h3>
-            <p style={{ color: 'var(--slate)', fontSize: '0.85rem', marginBottom: '1.25rem' }}>
-              Proofs are encrypted and automatically matched against scheme prerequisites.
-            </p>
-
-            <form onSubmit={handleModalUpload}>
-              <div className="form-group" style={{ marginBottom: '1rem' }}>
-                <label className="form-label">Document Category</label>
-                <select
-                  className="form-select"
-                  value={docCategory}
-                  onChange={e => setDocCategory(e.target.value)}
-                >
-                  <option value="identity">Identity & e-KYC (Aadhaar / Voter ID)</option>
-                  <option value="income">Income Certificate (Tehsildar / Revenue)</option>
-                  <option value="land">Land Record (7/12 RoR / Khasra)</option>
-                  <option value="financial">Banking Passbook (DBT Seeded)</option>
-                  <option value="household">Ration Card (NFSA / BPL)</option>
-                  <option value="category">Social Category / Caste Certificate</option>
-                  <option value="disability">Disability Certificate (UDID)</option>
-                </select>
-              </div>
-
-              <div className="form-group" style={{ marginBottom: '1rem' }}>
-                <label className="form-label">Document Name / Title</label>
-                <input
-                  type="text"
-                  className="form-input"
-                  placeholder="e.g. Income Certificate 2026-27"
-                  value={docName}
-                  onChange={e => setDocName(e.target.value)}
-                  required
-                />
-              </div>
-
-              <div className="form-group" style={{ marginBottom: '1rem' }}>
-                <label className="form-label">Document / Certificate Reference No.</label>
-                <input
-                  type="text"
-                  className="form-input"
-                  placeholder="e.g. INC/2026/SUR/99214"
-                  value={docNumber}
-                  onChange={e => setDocNumber(e.target.value)}
-                />
-              </div>
-
-              <div className="form-group" style={{ marginBottom: '1.25rem' }}>
-                <label className="form-label">Expiry Date (Leave blank if non-expiring)</label>
-                <input
-                  type="date"
-                  className="form-input"
-                  value={docExpiryDate}
-                  onChange={e => setDocExpiryDate(e.target.value)}
-                />
-              </div>
-
-              <div className="form-group" style={{ marginBottom: '1.5rem' }}>
-                <label className="form-label">Select File (PDF, PNG, JPG - Max 10MB)</label>
-                <input
-                  type="file"
-                  className="form-input"
-                  accept=".pdf,.jpg,.jpeg,.png"
-                  onChange={e => setSelectedFile(e.target.files?.[0] || null)}
-                />
-              </div>
-
-              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px' }}>
-                <button
-                  type="button"
-                  onClick={() => setIsUploadModalOpen(false)}
-                  className="btn btn-secondary btn-sm"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  className="btn btn-primary btn-sm"
-                >
-                  Save & Index into Locker →
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
-
-      {/* DOCUMENT PREVIEW MODAL */}
-      {previewDoc && (
-        <div style={{
-          position: 'fixed',
-          top: 0,
-          left: 0,
-          right: 0,
-          bottom: 0,
-          background: 'rgba(11, 31, 58, 0.7)',
-          backdropFilter: 'blur(4px)',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          zIndex: 9999,
-          padding: '1rem'
-        }}>
-          <div className="card" style={{ maxWidth: '580px', width: '100%', padding: '2rem', position: 'relative' }}>
-            <button
-              onClick={() => setPreviewDoc(null)}
-              style={{ position: 'absolute', top: '16px', right: '16px', background: 'none', border: 'none', cursor: 'pointer', color: 'var(--slate)' }}
-            >
-              <X size={18} />
-            </button>
-
-            <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '1rem' }}>
-              <ShieldCheck size={28} color="var(--ledger-green)" />
-              <div>
-                <h3 style={{ fontFamily: 'var(--font-display)', color: 'var(--ink-navy)', margin: 0 }}>
-                  {previewDoc.name}
-                </h3>
-                <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.8rem', color: 'var(--slate)' }}>
-                  Ref: {previewDoc.docNumber || 'DOC-VERIFIED'}
-                </div>
-              </div>
-            </div>
-
-            <div style={{ background: 'var(--paper)', border: '1px solid var(--border)', borderRadius: '6px', padding: '1.25rem', marginBottom: '1.5rem', fontSize: '0.85rem' }}>
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
-                <div><strong>Category:</strong> {previewDoc.category || 'General'}</div>
-                <div><strong>Status:</strong> {previewDoc.status === 'verified' ? '✓ Verified in Locker' : 'Pending Verification'}</div>
-                <div><strong>Indexed On:</strong> {previewDoc.uploadedAt}</div>
-                <div><strong>File Size:</strong> {previewDoc.size || '1.4 MB'}</div>
-                <div><strong>Issuing Authority:</strong> {previewDoc.issuingAuthority || 'Government Department'}</div>
-                <div><strong>Validity:</strong> {previewDoc.expiryDate ? `Until ${previewDoc.expiryDate}` : 'Permanent / Non-Expiring'}</div>
-              </div>
-            </div>
-
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px' }}>
-              <div>
-                {previewDoc.fileUrl && previewDoc.fileUrl !== '#' ? (
-                  <a
-                    href={previewDoc.fileUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="btn btn-primary btn-sm"
-                    style={{ textDecoration: 'none' }}
-                  >
-                    Open Encrypted Document ↗
-                  </a>
-                ) : (
-                  <span style={{ fontSize: '0.75rem', color: 'var(--slate)', fontFamily: 'var(--font-mono)' }}>
-                    🔒 Signed preview unavailable
-                  </span>
-                )}
-              </div>
-              <button
-                type="button"
-                onClick={() => setPreviewDoc(null)}
-                className="btn btn-secondary btn-sm"
-              >
-                Close Preview
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+      {upload && <UploadForm initial={upload.name ? upload : undefined} onClose={() => setUpload(null)} />}
     </div>
   );
 }

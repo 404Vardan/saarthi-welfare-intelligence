@@ -22,21 +22,20 @@ export default function OperationsLayout() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   const navItems = [
-    { label: 'Command Center', path: '/operations/dashboard', icon: LayoutDashboard },
-    { label: 'User & RBAC Mgmt', path: '/operations/users', icon: Users },
+    { label: 'Overview', path: '/operations/dashboard', icon: LayoutDashboard },
+    { label: 'Users & Roles', path: '/operations/users', icon: Users },
     { label: 'Scheme Registry', path: '/operations/registry', icon: ClipboardList },
     { label: 'Verification Queue', path: '/operations/verification', icon: CheckCircle2 },
-    { label: 'Ingest Programme', path: '/operations/add-scheme', icon: PlusCircle },
-    { label: 'Funnel Telemetry', path: '/operations/analytics', icon: BarChart3 },
-    { label: 'Security Audit Logs', path: '/operations/audit-logs', icon: ShieldCheck },
+    { label: 'Add Scheme', path: '/operations/add-scheme', icon: PlusCircle },
+    { label: 'Usage Analytics', path: '/operations/analytics', icon: BarChart3 },
+    { label: 'Audit Log', path: '/operations/audit-logs', icon: ShieldCheck },
     { label: 'System Health', path: '/operations/system-health', icon: Activity },
   ];
 
   const handleNavigate = () => setMobileMenuOpen(false);
 
-  const handleLogout = async (e) => {
-    e.preventDefault();
-    if (signOut) await signOut();
+  const handleLogout = async () => {
+    await signOut();
     navigate('/operations/login');
   };
 
@@ -58,6 +57,8 @@ export default function OperationsLayout() {
           <button
             type="button"
             onClick={() => setMobileMenuOpen(prev => !prev)}
+            aria-label={mobileMenuOpen ? 'Close menu' : 'Open menu'}
+            aria-expanded={mobileMenuOpen}
             style={{ background: 'none', border: 'none', color: 'white', cursor: 'pointer', padding: '4px' }}
           >
             {mobileMenuOpen ? <X size={22} /> : <Menu size={22} />}
@@ -84,7 +85,7 @@ export default function OperationsLayout() {
               Saarthi
             </span>
           </Link>
-          <div style={{ fontSize: '0.7rem', color: 'rgba(255,255,255,0.4)', marginTop: '2px' }}>
+          <div style={{ fontSize: '0.7rem', color: 'rgba(255,255,255,0.65)', marginTop: '2px' }}>
             Platform Control Center
           </div>
         </div>
@@ -92,7 +93,8 @@ export default function OperationsLayout() {
         <nav className="sidebar-nav">
           {navItems.map(item => {
             const Icon = item.icon;
-            const isActive = location.pathname === item.path;
+            const isActive = location.pathname === item.path
+              || (item.path === '/operations/registry' && location.pathname.startsWith('/operations/scheme/'));
             return (
               <Link
                 key={item.path}
@@ -109,18 +111,18 @@ export default function OperationsLayout() {
 
         <div className="sidebar-footer">
           <div style={{ fontWeight: 600, color: 'rgba(255,255,255,0.8)' }}>
-            {user?.full_name || 'Vardan (Admin)'}
+            {user?.full_name || 'Administrator'}
           </div>
-          <div style={{ color: 'rgba(255,255,255,0.35)', marginTop: '2px' }}>
-            Platform Administrator
+          <div style={{ color: 'rgba(255,255,255,0.65)', marginTop: '2px' }}>
+            {user?.title || 'Platform administrator'}
           </div>
-          <a
-            href="#logout"
+          <button
+            type="button"
             onClick={handleLogout}
-            style={{ color: '#e8c547', cursor: 'pointer', fontSize: '0.75rem', marginTop: '6px', display: 'inline-block' }}
+            style={{ background: 'none', border: 'none', padding: '6px 0 0', color: '#e8c547', cursor: 'pointer', fontSize: '0.8rem' }}
           >
-            Sign Out
-          </a>
+            Sign out
+          </button>
         </div>
       </aside>
 

@@ -27,7 +27,10 @@ export const ASTOperators = {
  * Synchronous standard SHA-256 implementation for deterministic decision digest generation.
  * Operates identically in browser, Node.js, and edge runtimes without asynchronous promises.
  */
-export function sha256(ascii) {
+export function sha256(text) {
+  // Hash UTF-8 bytes so names in Indian scripts and symbols such as ₹ digest correctly
+  const ascii = unescape(encodeURIComponent(String(text)));
+
   function rightRotate(value, amount) {
     return (value >>> amount) | (value << (32 - amount));
   }
@@ -104,6 +107,103 @@ export function sha256(ascii) {
   }
   return result;
 }
+
+/**
+ * Document families. A requirement and a stored proof match when they share a family,
+ * so "Khasra / 7/12 Land Survey Number" is satisfied by "Land Record (7/12 RoR)".
+ */
+const DOCUMENT_FAMILIES = [
+  ['aadhaar', /aadh?aar/],
+  ['income', /\bincome\b|\bitr\b/],
+  ['caste', /caste|non.?creamy|\bncl\b|\b(sc|st|obc|sebc|tribe)\b.*certificate/],
+  ['minority', /minority/],
+  ['land', /\bland\b|7\/12|\bror\b|khasra|khatauni|pattadar|\bpatta\b/],
+  ['bank_letter', /bank (sanction|appraisal)/],
+  ['bank_statement', /bank statement/],
+  ['bank', /passbook|bank (account|details|passbook)|cancelled cheque/],
+  ['ration', /ration/],
+  ['pan', /\bpan\b/],
+  ['udyam', /udyam/],
+  ['disability', /udid|disability/],
+  ['mcp', /\bmcp\b|mother (and|&)? ?child protection/],
+  ['birth', /birth certificate|\bbirth\b/],
+  ['domicile', /domicile|residence (proof|certificate)/],
+  ['enrolment', /bonafide|admission|enrol?lment|fee receipt/],
+  ['marksheet', /mark ?sheet/],
+  ['eshram', /e-?shram/],
+  ['job_card', /job card/],
+  ['vending', /vending|vendor/],
+  ['trade', /artisan|trade (verification|skill|proof)/],
+  ['photo', /photograph/],
+  ['passport', /^passport$|passport (copy|document)|expired passport/]
+];
+
+const documentFamilies = name => {
+  const n = String(name || '').toLowerCase();
+  const families = DOCUMENT_FAMILIES.filter(([, re]) => re.test(n)).map(([key]) => key);
+  // A parent's or family head's Aadhaar is a different proof from the applicant's own
+  return families.map(f => (f === 'aadhaar' && /parent|guardian|family head|household members/.test(n) ? 'aadhaar_family' : f));
+};
+
+const simplifyName = name => String(name || '').toLowerCase().replace(/\(.*?\)/g, ' ').replace(/[^a-z0-9\u0900-\u0aff]+/g, ' ').trim();
+
+/** True when a stored proof can serve as the required document. */
+export function documentMatches(requiredName, storedName) {
+  const req = simplifyName(requiredName) || String(requiredName || '').toLowerCase().trim();
+  const have = simplifyName(storedName) || String(storedName || '').toLowerCase().trim();
+  if (!req || !have) return false;
+  if (req === have) return true;
+  const reqFamilies = documentFamilies(requiredName);
+  const haveFamilies = documentFamilies(storedName);
+  if (reqFamilies.length > 0 || haveFamilies.length > 0) return reqFamilies.some(f => haveFamilies.includes(f));
+  return Math.min(req.length, have.length) >= 5 && (req.includes(have) || have.includes(req));
+}
+
+/** Effective state of a stored proof; an elapsed expiry date outranks the stored status. */
+export function documentStatus(doc) {
+  if (typeof doc === 'string') return 'verified';
+  if (!doc) return 'missing';
+  if (doc.status === 'rejected') return 'rejected';
+  if (doc.status === 'expired') return 'expired';
+  if (doc.expiryDate) {
+    const expiry = new Date(doc.expiryDate);
+    if (!Number.isNaN(expiry.getTime()) && expiry < new Date()) return 'expired';
+  }
+  return doc.status || (doc.verified ? 'verified' : 'uploaded');
+}
+
+const USABLE_DOCUMENT_STATUSES = ['verified', 'expiring_soon', 'under_review', 'uploaded'];
+const DOCUMENT_RANK = ['verified', 'expiring_soon', 'under_review', 'uploaded', 'expired', 'rejected'];
+
+/** Best stored proof for a requirement (a verified copy beats a rejected one). */
+export function findDocument(requiredName, storedDocuments = []) {
+  return (storedDocuments || [])
+    .filter(d => documentMatches(requiredName, typeof d === 'string' ? d : d?.name))
+    .sort((a, b) => DOCUMENT_RANK.indexOf(documentStatus(a)) - DOCUMENT_RANK.indexOf(documentStatus(b)))[0] || null;
+}
+
+/** Regions used as the "state" of a scheme that spans several states. */
+const STATE_GROUPS = {
+  'North Eastern States': ['Arunachal Pradesh', 'Assam', 'Manipur', 'Meghalaya', 'Mizoram', 'Nagaland', 'Sikkim', 'Tripura'],
+  'Hilly and Himalayan States': ['Arunachal Pradesh', 'Assam', 'Himachal Pradesh', 'Jammu & Kashmir', 'Jammu and Kashmir', 'Ladakh', 'Manipur', 'Meghalaya', 'Mizoram', 'Nagaland', 'Sikkim', 'Tripura', 'Uttarakhand']
+};
+/** Areas that cannot be decided from the state alone. */
+const UNRESOLVABLE_REGIONS = ['Border Districts'];
+const isNational = state => !state || /^(all[- ]india|india|national|pan[- ]india|central)$/i.test(String(state).trim());
+
+const readsField = (node, field) => Boolean(node) && (node.field === field || (node.rules || []).some(n => readsField(n, field)));
+
+/** Attributes that belong to the household, so every member shares them. */
+const HOUSEHOLD_ATTRIBUTES = ['state', 'district', 'taluka_block', 'pincode', 'area_type', 'category', 'minority_status', 'bpl_card', 'ration_card_type', 'house_ownership'];
+const HOUSEHOLD_DOCUMENT_FAMILIES = ['ration', 'income', 'caste', 'domicile', 'minority'];
+
+const stableStringify = value => {
+  if (Array.isArray(value)) return `[${value.map(stableStringify).join(',')}]`;
+  if (value && typeof value === 'object') {
+    return `{${Object.keys(value).sort().map(k => `${JSON.stringify(k)}:${stableStringify(value[k])}`).join(',')}}`;
+  }
+  return JSON.stringify(value === undefined ? null : value);
+};
 
 export const EligibilityEngine = {
   /**
@@ -216,7 +316,12 @@ export const EligibilityEngine = {
 
     // 2. Leaf Predicate Node
     const { field, op = 'EQ', value: targetValue, label, impact = 'critical', tolerance = 0 } = node;
-    const citizenValue = this.resolveField(context, field);
+    let citizenValue = this.resolveField(context, field);
+
+    // A typed list such as IN ['physical', 'visual'] compares the kind of disability, not the yes/no flag
+    if (field === 'citizen.disability' && citizenValue === true && typeof [].concat(targetValue)[0] === 'string') {
+      citizenValue = context.citizen.disability_type || citizenValue;
+    }
 
     // 3-Valued Check: Is the required citizen attribute missing or undefined?
     const isMissing = (citizenValue === undefined || citizenValue === null || citizenValue === '');
@@ -234,7 +339,7 @@ export const EligibilityEngine = {
         delta: null,
         isMissingData: true,
         citizenValue: 'Missing / Not Provided',
-        requiredValue: this.formatRequirement(String(op).toUpperCase(), targetValue),
+        requiredValue: this.formatRequirement(String(op).toUpperCase(), targetValue, field),
         rawCitizenValue: undefined,
         rawTargetValue: targetValue
       };
@@ -251,21 +356,32 @@ export const EligibilityEngine = {
       passed = evaluator(citizenValue, targetValue);
     }
 
+    // Minority status is stored separately from the social category
+    if (!passed && field === 'citizen.category' && [].concat(targetValue).includes('minority')) {
+      passed = context.citizen.minority_status === true;
+    }
+
     // Near-miss detection for numerical boundaries (income, age, land)
-    if (!passed && typeof citizenValue === 'number' && typeof targetValue === 'number') {
-      if (['LTE', 'LT'].includes(opKey)) {
-        const diff = citizenValue - targetValue;
-        const allowableDelta = tolerance || targetValue * 0.15; // 15% tolerance default
-        if (diff > 0 && diff <= allowableDelta) {
+    if (!passed && typeof citizenValue === 'number') {
+      const isAge = /(^|\.)age$/.test(field);
+      const range = opKey === 'BETWEEN' && Array.isArray(targetValue) ? targetValue : null;
+      const ceiling = ['LTE', 'LT'].includes(opKey) ? targetValue : range?.[1];
+      const floor = ['GTE', 'GT'].includes(opKey) ? targetValue : range?.[0];
+
+      if (typeof ceiling === 'number' && citizenValue > ceiling) {
+        const diff = citizenValue - ceiling;
+        // Nobody gets younger: an upper age limit is only soft when the scheme defines a relaxation
+        const allowableDelta = tolerance || (isAge ? 0 : ceiling * 0.15);
+        if (diff <= allowableDelta) {
           nearMiss = true;
-          delta = `Exceeds ceiling by ₹${diff.toLocaleString('en-IN')}`;
+          delta = `Exceeds limit by ${this.formatQuantity(field, diff)}`;
         }
-      } else if (['GTE', 'GT'].includes(opKey)) {
-        const diff = targetValue - citizenValue;
-        const allowableDelta = tolerance || 2; // e.g. 2 years age
-        if (diff > 0 && diff <= allowableDelta) {
+      } else if (typeof floor === 'number' && citizenValue < floor) {
+        const diff = floor - citizenValue;
+        const allowableDelta = tolerance || (isAge ? 2 : floor * 0.15);
+        if (diff <= allowableDelta) {
           nearMiss = true;
-          delta = `Short by ${diff} units`;
+          delta = `Short by ${this.formatQuantity(field, diff)}`;
         }
       }
     }
@@ -284,7 +400,7 @@ export const EligibilityEngine = {
       delta,
       isMissingData: false,
       citizenValue: this.formatValue(field, citizenValue),
-      requiredValue: this.formatRequirement(opKey, targetValue),
+      requiredValue: this.formatRequirement(opKey, targetValue, field),
       rawCitizenValue: citizenValue,
       rawTargetValue: targetValue
     };
@@ -314,6 +430,15 @@ export const EligibilityEngine = {
     return map[clean] || clean.replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
   },
 
+  /** Formats a difference in the unit of the field it belongs to */
+  formatQuantity(field, amount) {
+    if (field.includes('income')) return `₹${amount.toLocaleString('en-IN')}`;
+    if (/(^|\.)age$/.test(field)) return `${amount} year${amount === 1 ? '' : 's'}`;
+    if (field.includes('acres')) return `${amount} acre${amount === 1 ? '' : 's'}`;
+    if (field.includes('percentage')) return `${amount}%`;
+    return amount.toLocaleString('en-IN');
+  },
+
   /**
    * Formats citizen values with Indian currency & units
    */
@@ -321,7 +446,8 @@ export const EligibilityEngine = {
     if (val === undefined || val === null) return 'Not Provided';
     if (typeof val === 'boolean') return val ? 'Yes' : 'No';
     if (field.includes('income')) return `₹${Number(val).toLocaleString('en-IN')}`;
-    if (field.includes('age')) return `${val} years`;
+    if (/(^|\.)age$/.test(field)) return `${val} years`;
+    if (field.includes('percentage')) return `${val}%`;
     if (Array.isArray(val)) return val.map(v => String(v).toUpperCase()).join(', ');
     return String(val).replace(/_/g, ' ').toUpperCase();
   },
@@ -329,7 +455,11 @@ export const EligibilityEngine = {
   /**
    * Formats required rule thresholds into clear statements
    */
-  formatRequirement(op, target) {
+  formatRequirement(op, target, field = '') {
+    if (op === 'BETWEEN' && Array.isArray(target)) {
+      return `${this.formatValue(field, target[0])} – ${this.formatValue(field, target[1])}`;
+    }
+    if (op === 'NEQ' && target === false) return 'Required';
     const symbolMap = {
       EQ: '=',
       NEQ: '≠',
@@ -343,15 +473,19 @@ export const EligibilityEngine = {
     };
     const sym = symbolMap[op] || '';
     if (Array.isArray(target)) {
-      return `${sym} [${target.map(t => String(t).toUpperCase()).join(', ')}]`;
+      const seen = new Set();
+      const options = target
+        .map(t => (typeof t === 'boolean' ? (t ? 'YES' : 'NO') : String(t).replace(/_/g, ' ').toUpperCase()))
+        .filter(t => !seen.has(t) && seen.add(t));
+      return `${sym} ${options.join(', ')}`;
     }
-    if (typeof target === 'number' && target > 1000) {
-      return `${sym} ₹${target.toLocaleString('en-IN')}`;
+    if (typeof target === 'number') {
+      return `${sym} ${this.formatValue(field, target)}`;
     }
     if (typeof target === 'boolean') {
       return target ? 'Required' : 'Not Required';
     }
-    return `${sym} ${String(target).toUpperCase()}`;
+    return `${sym} ${String(target).replace(/_/g, ' ').toUpperCase()}`;
   },
 
   /**
@@ -503,8 +637,8 @@ export const EligibilityEngine = {
   normalizeCitizenAttribute(val) {
     if (val === undefined || val === null || val === '') return undefined;
     if (val === 'not_sure' || val === 'prefer_not_to_say' || val === 'unknown') return undefined;
-    if (val === 'yes') return true;
-    if (val === 'no') return false;
+    if (val === 'yes' || val === 'true') return true;
+    if (val === 'no' || val === 'false') return false;
     return val;
   },
 
@@ -524,6 +658,16 @@ export const EligibilityEngine = {
     normalizedCitizen.age = (citizen?.age !== undefined && citizen?.age !== null && citizen?.age !== '')
       ? Number(citizen.age)
       : undefined;
+
+    // The profile stores the kind of disability ('none', 'visual', …); rules ask a yes/no question
+    const disability = normalizedCitizen.disability;
+    if (typeof disability === 'string') {
+      normalizedCitizen.disability_type = disability;
+      normalizedCitizen.disability = disability !== 'none';
+    }
+    if (normalizedCitizen.disability_status === undefined) {
+      normalizedCitizen.disability_status = normalizedCitizen.disability;
+    }
 
     return {
       citizen: normalizedCitizen,
@@ -554,8 +698,22 @@ export const EligibilityEngine = {
         nearMiss: node.nearMiss,
         delta: node.delta
       });
+    } else if (node.combinator === 'NOT') {
+      // The group decides: a child that failed is what satisfies a NOT
+      const inner = this.flattenBreakdown(node.children[0] || { type: 'group', children: [] })[0] || {};
+      list.push({
+        ...inner,
+        rule: node.label,
+        status: node.status,
+        isMissingData: node.status === 'insufficient_data',
+        impact: node.children[0]?.impact || 'critical',
+        nearMiss: false,
+        delta: null
+      });
     } else if (node.children) {
-      node.children.forEach(child => {
+      // Once one branch of an OR is met, the other branches are irrelevant to the citizen
+      const relevant = node.combinator === 'OR' && node.passed ? node.children.filter(c => c.passed) : node.children;
+      relevant.forEach(child => {
         list.push(...this.flattenBreakdown(child));
       });
     }
@@ -563,19 +721,35 @@ export const EligibilityEngine = {
   },
 
   /**
+   * Reduces the tree to independent requirements. Alternatives (OR) and exclusions (NOT)
+   * count once, with the status of the group rather than of each branch.
+   */
+  collectRequirements(node) {
+    if (node.type === 'predicate') return [{ status: node.status, impact: node.impact, nearMiss: node.nearMiss }];
+    if (node.combinator === 'AND') return node.children.flatMap(c => this.collectRequirements(c));
+    const branches = node.children.map(c => this.collectRequirements(c));
+    return [{
+      status: node.status,
+      impact: branches.flat().some(b => b.impact === 'critical') ? 'critical' : 'moderate',
+      nearMiss: node.combinator === 'OR' && branches.some(b => b.some(x => x.status === 'failed') && b.every(x => x.status !== 'failed' || x.nearMiss))
+    }];
+  },
+
+  /**
    * Evaluates citizen documents against scheme requirements
    */
   evaluateDocuments(citizenDocuments = [], schemeDocuments = []) {
-    const normUserDocs = (citizenDocuments || []).map(d => (typeof d === 'string' ? d : d.name || '').toLowerCase());
     const required = schemeDocuments || [];
 
-    const docStatus = required.map(docName => {
-      const docLower = String(docName).toLowerCase();
-      const isAvailable = normUserDocs.some(u => u.includes(docLower) || docLower.includes(u));
+    const docStatus = required.map(entry => {
+      const docName = typeof entry === 'string' ? entry : entry?.name || '';
+      const match = findDocument(docName, citizenDocuments);
+      const status = match ? documentStatus(match) : 'missing';
       return {
         name: docName,
-        available: isAvailable,
-        status: isAvailable ? 'available' : 'missing'
+        available: USABLE_DOCUMENT_STATUSES.includes(status),
+        verified: status === 'verified' || status === 'expiring_soon',
+        status
       };
     });
 
@@ -594,7 +768,7 @@ export const EligibilityEngine = {
    * Same normalized inputs + same scheme + same rule version => Identical decision reference ID.
    * Any change in eligibility parameters => Divergent decision reference ID.
    */
-  generateDeterministicDecisionId(scheme, citizen = {}, householdMembers = [], ruleVersion = '1.0.0') {
+  generateDeterministicDecisionId(scheme, citizen = {}, householdMembers = [], ruleVersion = '1.0.0', ruleInputs = {}) {
     const schemeTag = (scheme.short_name || scheme.scheme_code || scheme.id || 'SCH')
       .replace(/[^a-zA-Z0-9]/g, '')
       .toUpperCase();
@@ -612,18 +786,62 @@ export const EligibilityEngine = {
       area_type: citizen?.area_type ? String(citizen.area_type).toLowerCase().trim() : null,
       land_ownership: citizen?.land_ownership ? String(citizen.land_ownership).toLowerCase().trim() : null,
       house_ownership: citizen?.house_ownership ? String(citizen.house_ownership).toLowerCase().trim() : null,
-      bpl_card: Boolean(citizen?.bpl_card),
+      bpl_card: citizen?.bpl_card === undefined || citizen?.bpl_card === null ? null : this.normalizeCitizenAttribute(citizen.bpl_card) === true,
       ration_card_type: citizen?.ration_card_type ? String(citizen.ration_card_type).toLowerCase().trim() : null,
       bank_account: citizen?.bank_account !== undefined ? Boolean(citizen.bank_account) : null,
       disability: citizen?.disability ? String(citizen.disability).toLowerCase().trim() : null,
       education: citizen?.education ? String(citizen.education).toLowerCase().trim() : null,
       householdIncome: this.computeHouseholdIncome(citizen, householdMembers),
-      householdCount: (householdMembers || []).length
+      householdCount: (householdMembers || []).length,
+      ruleInputs
     };
 
-    const canonicalString = JSON.stringify(normalizedInput, Object.keys(normalizedInput).sort());
+    const canonicalString = stableStringify(normalizedInput);
     const digest = sha256(canonicalString).slice(0, 12).toUpperCase();
     return `DEC-${schemeTag}-${digest}`;
+  },
+
+  hasOwnRules(scheme) {
+    return Boolean(scheme.ast_rules?.rules?.length) ||
+      this.convertLegacyRulesToAST(scheme.rules || {}).rules.length > 0;
+  },
+
+  /**
+   * Returns the rule tree of a scheme: the encoded AST, or the legacy flat rules when no
+   * AST exists, plus the residency condition that every state scheme implies.
+   */
+  resolveRules(scheme) {
+    const encoded = scheme.ast_rules?.rules?.length
+      ? scheme.ast_rules
+      : this.convertLegacyRulesToAST(scheme.rules || {});
+
+    const region = scheme.state;
+    const needsResidency = (scheme.government_level || scheme.gov_level) === 'state' && !isNational(region) &&
+      !UNRESOLVABLE_REGIONS.includes(region) && !readsField(encoded, 'citizen.state');
+
+    if (needsResidency) {
+      const states = STATE_GROUPS[region] || [region];
+      return {
+        combinator: 'AND',
+        label: encoded.label,
+        rules: [
+          { field: 'citizen.state', op: 'IN', value: states, label: `Resident of ${region}`, impact: 'critical' },
+          ...(encoded.rules.length > 0 ? [encoded] : [])
+        ]
+      };
+    }
+    return encoded.rules.length > 0 ? encoded : null;
+  },
+
+  /** Every value the rules of a scheme read, so the decision reference reflects them */
+  collectRuleInputs(node, context, inputs = {}) {
+    if (!node) return inputs;
+    if (node.field) {
+      const value = this.resolveField(context, node.field);
+      inputs[node.field] = value === undefined ? null : value;
+    }
+    (node.rules || []).forEach(child => this.collectRuleInputs(child, context, inputs));
+    return inputs;
   },
 
   /**
@@ -632,63 +850,57 @@ export const EligibilityEngine = {
   evaluateScheme(citizen = {}, householdMembers = [], scheme = {}, citizenDocuments = []) {
     const context = this.buildContext(citizen, householdMembers, citizenDocuments);
 
-    // Obtain or construct AST
-    const ast = scheme.ast_rules || (scheme.rules ? this.convertLegacyRulesToAST(scheme.rules) : null);
+    const ast = this.resolveRules(scheme);
 
     let astResult = null;
     let flatBreakdown = [];
+    let requirements = [];
 
-    if (ast && ast.rules && ast.rules.length > 0) {
+    if (ast) {
       astResult = this.evaluateNode(ast, context);
       flatBreakdown = this.flattenBreakdown(astResult);
+      requirements = this.collectRequirements(astResult);
     }
 
     // Compute weights & match percentage
-    let totalWeight = 0;
-    let passedWeight = 0;
-    let criticalFails = 0;
-    let moderateFails = 0;
-    let missingDataCount = 0;
-    let hasNearMiss = false;
-
-    flatBreakdown.forEach(b => {
-      const weight = b.impact === 'critical' ? 2 : 1;
-      totalWeight += weight;
-
-      if (b.status === 'passed') {
-        passedWeight += weight;
-      } else if (b.status === 'insufficient_data') {
-        missingDataCount++;
-      } else {
-        if (b.impact === 'critical') criticalFails++;
-        else moderateFails++;
-        if (b.nearMiss) hasNearMiss = true;
-      }
-    });
+    const weightOf = req => (req.impact === 'critical' ? 2 : 1);
+    const totalWeight = requirements.reduce((sum, req) => sum + weightOf(req), 0);
+    const passedWeight = requirements.filter(req => req.status === 'passed').reduce((sum, req) => sum + weightOf(req), 0);
+    const missingDataCount = requirements.filter(req => req.status === 'insufficient_data').length;
+    const failures = requirements.filter(req => req.status === 'failed');
 
     // Check Documents
     const docEval = this.evaluateDocuments(citizenDocuments, scheme.documents || scheme.required_documents || []);
 
     // Determine Final Status with 3-Valued Precision and Rule Completeness Safety
     let status = 'eligible';
-    const totalFails = criticalFails + moderateFails;
-    const ruleCompleteness = scheme.rule_completeness || 'VERIFIED';
+    const region = (scheme.government_level || scheme.gov_level) === 'state' ? scheme.state : null;
+    let ruleCompleteness = scheme.rule_completeness || 'VERIFIED';
+    if (!this.hasOwnRules(scheme)) {
+      // Nothing to evaluate: the scheme can be described but never decided
+      ruleCompleteness = 'INFORMATIONAL_ONLY';
+    } else if (UNRESOLVABLE_REGIONS.includes(region) && ruleCompleteness === 'VERIFIED') {
+      ruleCompleteness = 'PARTIALLY_VERIFIED';
+    }
 
-    if (ruleCompleteness === 'INFORMATIONAL_ONLY') {
+    // Only small numeric gaps, or one non-critical condition, keep a citizen "nearly" eligible
+    const hardFailures = failures.filter(f => !f.nearMiss);
+    const isNearMiss = failures.length <= 2 && (
+      hardFailures.length === 0 ||
+      (hardFailures.length === 1 && failures.length === 1 && hardFailures[0].impact !== 'critical')
+    );
+
+    if (failures.length > 0 && !isNearMiss) {
+      status = 'not_eligible';
+    } else if (ruleCompleteness === 'INFORMATIONAL_ONLY') {
       // Deterministic engine must never treat an informational / unverified scheme as an authoritative pass
       status = 'informational_only';
-    } else if (missingDataCount > 0 && totalFails === 0) {
+    } else if (missingDataCount > 0) {
       status = 'insufficient_data';
-    } else if (totalFails === 0 && missingDataCount === 0) {
-      status = ruleCompleteness === 'PARTIALLY_VERIFIED' ? 'partially_verified' : 'eligible';
-    } else if (criticalFails === 0 && moderateFails <= 1) {
-      status = ruleCompleteness === 'PARTIALLY_VERIFIED' ? 'partially_verified' : 'nearly_eligible';
-    } else if (criticalFails === 1 && moderateFails === 0 && hasNearMiss) {
-      status = 'nearly_eligible';
-    } else if (totalFails <= 2 && hasNearMiss) {
+    } else if (failures.length > 0) {
       status = 'nearly_eligible';
     } else {
-      status = 'not_eligible';
+      status = ruleCompleteness === 'PARTIALLY_VERIFIED' ? 'partially_verified' : 'eligible';
     }
 
     const matchPercentage = totalWeight > 0
@@ -696,11 +908,14 @@ export const EligibilityEngine = {
       : (ruleCompleteness === 'INFORMATIONAL_ONLY' ? 50 : 100);
 
     const ruleVersion = scheme.rule_version || scheme.ruleVersion || '1.0.0';
-    const decisionId = this.generateDeterministicDecisionId(scheme, citizen, householdMembers, ruleVersion);
+    const decisionId = this.generateDeterministicDecisionId(
+      scheme, citizen, householdMembers, ruleVersion,
+      this.collectRuleInputs(ast, context)
+    );
 
     const existingBenefits = Array.isArray(citizen.existing_benefits) ? citizen.existing_benefits : [];
     const alreadyReceiving = existingBenefits.some(b => 
-      b === scheme.id || 
+      b === scheme.id ||
       b === scheme.scheme_code || 
       b === scheme.short_name ||
       (typeof b === 'string' && (
@@ -733,11 +948,13 @@ export const EligibilityEngine = {
       decision_reference_id: decisionId,
       schemeId: scheme.id,
       schemeCode: scheme.scheme_code || scheme.short_name,
-      schemeName: scheme.name || scheme.official_name,
+      schemeName: scheme.official_name || scheme.name,
       schemeShortName: scheme.short_name,
       benefit: scheme.benefit || scheme.benefits_summary,
       benefitAmount: scheme.benefit_amount || scheme.benefit,
       type: scheme.type || scheme.scheme_type,
+      category: scheme.category,
+      officialUrl: scheme.official_url || scheme.official_source?.official_url,
       govLevel: scheme.gov_level || scheme.government_level,
       ministry: scheme.ministry,
       department: scheme.department,
@@ -781,17 +998,27 @@ export const EligibilityEngine = {
   evaluateHouseholdPortfolio(citizen, householdMembers = [], schemes = [], citizenDocuments = []) {
     const allMembers = [
       { ...citizen, relation: 'Self', isPrimary: true },
-      ...(householdMembers || []).map(m => ({ ...m, isPrimary: false }))
+      ...(householdMembers || []).map(m => {
+        const shared = {};
+        HOUSEHOLD_ATTRIBUTES.forEach(key => {
+          if (m[key] === undefined || m[key] === null || m[key] === '') shared[key] = citizen?.[key];
+        });
+        return { ...m, ...shared, isPrimary: false };
+      })
     ];
+    const sharedDocuments = (citizenDocuments || []).filter(d =>
+      documentFamilies(typeof d === 'string' ? d : d?.name).some(f => HOUSEHOLD_DOCUMENT_FAMILIES.includes(f)));
 
     const memberEvaluations = allMembers.map(member => {
-      const results = this.evaluateEligibility(member, householdMembers, schemes, citizenDocuments);
+      const others = allMembers.filter(m => m !== member);
+      const results = this.evaluateEligibility(member, others, schemes, member.isPrimary ? citizenDocuments : sharedDocuments);
       const eligible = results.filter(r => r.status === 'eligible');
       const nearlyEligible = results.filter(r => r.status === 'nearly_eligible');
 
       return {
         memberId: member.id || member.relation,
-        name: member.name || member.relation,
+        isPrimary: member.isPrimary,
+        name: member.full_name || member.name || member.relation,
         relation: member.relation || 'Member',
         occupation: member.occupation || 'unspecified',
         age: member.age,
@@ -810,7 +1037,7 @@ export const EligibilityEngine = {
           householdSchemeMap.set(s.schemeId, {
             ...s,
             beneficiaries: [me.name],
-            priorityScore: (s.matchPercentage || 100) - (s.missingDocumentsCount * 10)
+            priorityScore: s.matchPercentage - (s.missingDocumentsCount * 10)
           });
         } else {
           householdSchemeMap.get(s.schemeId).beneficiaries.push(me.name);

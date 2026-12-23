@@ -18,7 +18,7 @@ import {
 } from 'lucide-react';
 
 export default function GovernmentLayout() {
-  const { signOut } = useAuth();
+  const { user, isAdmin, isDemo, signOut } = useAuth();
   const navigate = useNavigate();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
@@ -45,6 +45,8 @@ export default function GovernmentLayout() {
           <button
             type="button"
             onClick={() => setMobileMenuOpen(prev => !prev)}
+            aria-label={mobileMenuOpen ? 'Close menu' : 'Open menu'}
+            aria-expanded={mobileMenuOpen}
             style={{ background: 'none', border: 'none', color: 'white', cursor: 'pointer', padding: '4px' }}
           >
             {mobileMenuOpen ? <X size={22} /> : <Menu size={22} />}
@@ -70,7 +72,7 @@ export default function GovernmentLayout() {
           <div className="brand-seal-mark">G</div>
           <div>
             <div className="brand-name">SAARTHI // GOV</div>
-            <div className="brand-tagline">National Welfare Intelligence</div>
+            <div className="brand-tagline">Welfare Analytics</div>
           </div>
         </div>
 
@@ -80,7 +82,7 @@ export default function GovernmentLayout() {
           <div className="gov-section-title">OVERVIEW</div>
           <NavLink to="/government/dashboard" onClick={closeMenu} className={({ isActive }) => `gov-nav-link ${isActive ? 'active' : ''}`}>
             <LayoutDashboard size={16} />
-            <span>Command Center</span>
+            <span>Overview</span>
           </NavLink>
 
           {/* 2. INTELLIGENCE */}
@@ -120,7 +122,7 @@ export default function GovernmentLayout() {
           <div className="gov-section-title">ACCOUNT</div>
           <NavLink to="/government/audit" onClick={closeMenu} className={({ isActive }) => `gov-nav-link ${isActive ? 'active' : ''}`}>
             <Search size={16} />
-            <span>Citizen Audit</span>
+            <span>Application Lookup</span>
           </NavLink>
           <NavLink to="/government/settings" onClick={closeMenu} className={({ isActive }) => `gov-nav-link ${isActive ? 'active' : ''}`}>
             <Settings size={16} />
@@ -132,13 +134,14 @@ export default function GovernmentLayout() {
         <div className="sidebar-user">
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
             <div>
-              <div className="user-name">Central Administration</div>
-              <div className="user-role">Ministry of Planning & Welfare</div>
+              <div className="user-name">{user?.full_name || 'Government user'}</div>
+              <div className="user-role">{user?.title || (isAdmin ? 'Administrator' : 'Government official')}</div>
             </div>
             <button
               onClick={handleLogout}
-              style={{ background: 'none', border: 'none', color: 'rgba(255,255,255,0.5)', cursor: 'pointer', padding: '4px' }}
-              title="Sign Out"
+              style={{ background: 'none', border: 'none', color: 'rgba(255,255,255,0.8)', cursor: 'pointer', padding: '8px' }}
+              title="Sign out"
+              aria-label="Sign out"
             >
               <LogOut size={16} />
             </button>

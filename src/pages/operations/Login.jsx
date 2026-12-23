@@ -1,11 +1,11 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useNavigate, useLocation, Link } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 
 export default function OpsLogin() {
   const navigate = useNavigate();
   const location = useLocation();
-  const { signIn, activateDemoAdmin } = useAuth();
+  const { signIn, activateDemoAdmin, user, role, loading: authLoading } = useAuth();
 
   const [email, setEmail] = useState('');
   const [passphrase, setPassphrase] = useState('');
@@ -14,10 +14,14 @@ export default function OpsLogin() {
 
   const redirectPath = location.state?.from?.pathname || '/operations/dashboard';
 
+  useEffect(() => {
+    if (!authLoading && user && role === 'admin') navigate(redirectPath, { replace: true });
+  }, [authLoading, user, role, navigate, redirectPath]);
+
   const handleSubmit = async (e) => {
     e.preventDefault();
     if (!email.trim() || !passphrase.trim()) {
-      setError('Please enter both email and passphrase.');
+      setError('Please enter both email and password.');
       return;
     }
     setLoading(true);
@@ -30,7 +34,7 @@ export default function OpsLogin() {
       if (result.role === 'admin') {
         navigate(redirectPath, { replace: true });
       } else {
-        setError('Access denied. This portal is restricted to platform administrators. Your role: ' + (result.role || 'citizen'));
+        setError(`This portal is for platform administrators. Your account has the ${result.role} role.`);
       }
     } else {
       setError(result.error || 'Authentication failed. Please check your credentials.');
@@ -50,11 +54,13 @@ export default function OpsLogin() {
 
         <form onSubmit={handleSubmit}>
           <div className="ops-form-group">
-            <label>Email</label>
+            <label htmlFor="ops-email">Email</label>
             <input
+              id="ops-email"
+              autoComplete="username"
               type="email"
               className="ops-input"
-              placeholder="admin@saarthi.gov.in"
+              placeholder="you@example.com"
               value={email}
               onChange={e => setEmail(e.target.value)}
               required
@@ -62,11 +68,13 @@ export default function OpsLogin() {
           </div>
 
           <div className="ops-form-group">
-            <label>Passphrase</label>
+            <label htmlFor="ops-password">Password</label>
             <input
+              id="ops-password"
+              autoComplete="current-password"
               type="password"
               className="ops-input"
-              placeholder="Enter your passphrase"
+              placeholder="Your password"
               value={passphrase}
               onChange={e => setPassphrase(e.target.value)}
               required
@@ -74,12 +82,12 @@ export default function OpsLogin() {
           </div>
 
           {error && (
-            <div style={{ color: '#f87171', fontSize: '13px', marginBottom: '12px' }}>
+            <div role="alert" style={{ color: '#f87171', fontSize: '13px', marginBottom: '12px' }}>
               {error}
             </div>
           )}
 
-          <button type="submit" className="ops-btn ops-btn-primary" disabled={loading}>
+          <button type="submit" className="ops-btn ops-btn-primary" disabled={loading} style={{ width: '100%', padding: '11px' }}>
             {loading ? 'Authenticating...' : 'Sign In to Operations'}
           </button>
         </form>
@@ -87,7 +95,7 @@ export default function OpsLogin() {
         {/* 1-Click Evaluator Access for Review III */}
         <div style={{ marginTop: '20px', paddingTop: '16px', borderTop: '1px solid rgba(255,255,255,0.08)' }}>
           <div style={{ fontSize: '11px', fontFamily: 'var(--font-mono)', color: '#e8c547', textTransform: 'uppercase', letterSpacing: '1px', marginBottom: '8px', textAlign: 'center', fontWeight: 700 }}>
-            ⚡ Evaluator 1-Click Access (Viva & Review Mode)
+            Demo access
           </div>
           <button
             type="button"
@@ -110,19 +118,19 @@ export default function OpsLogin() {
               alignItems: 'center'
             }}
           >
-            <span>⚙️ Launch as Operations Lead (Vardan)</span>
-            <span style={{ fontSize: '11px', opacity: 0.7 }}>Registry & Rules →</span>
+            <span>Open as demo operator</span>
+            <span style={{ fontSize: '11px', opacity: 0.7 }}>Sample data →</span>
           </button>
         </div>
 
         <div style={{ marginTop: '24px', textAlign: 'center' }}>
-          <Link to="/" style={{ color: 'rgba(255,255,255,0.4)', fontSize: '13px', textDecoration: 'none' }}>
+          <Link to="/" style={{ color: 'rgba(255,255,255,0.65)', fontSize: '13px', textDecoration: 'none' }}>
             ← Back to Saarthi Homepage
           </Link>
         </div>
 
-        <div style={{ marginTop: '24px', paddingTop: '16px', borderTop: '1px solid rgba(255,255,255,0.06)', textAlign: 'center', fontSize: '12px', color: 'rgba(255,255,255,0.3)' }}>
-          🔒 Authorized platform administrators only.
+        <div style={{ marginTop: '24px', paddingTop: '16px', borderTop: '1px solid rgba(255,255,255,0.06)', textAlign: 'center', fontSize: '12px', color: 'rgba(255,255,255,0.6)' }}>
+          Authorized platform administrators only.
         </div>
       </div>
     </div>

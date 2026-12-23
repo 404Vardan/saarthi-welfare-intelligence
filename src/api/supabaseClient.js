@@ -1,13 +1,30 @@
 import { createClient } from '@supabase/supabase-js';
 
-const SUPABASE_URL = (typeof import.meta !== 'undefined' && import.meta.env?.VITE_SUPABASE_URL) || (typeof process !== 'undefined' && process.env?.VITE_SUPABASE_URL);
-const SUPABASE_ANON_KEY = (typeof import.meta !== 'undefined' && import.meta.env?.VITE_SUPABASE_ANON_KEY) || (typeof process !== 'undefined' && process.env?.VITE_SUPABASE_ANON_KEY);
+const readEnv = key =>
+  (typeof import.meta !== 'undefined' && import.meta.env?.[key]) ||
+  (typeof process !== 'undefined' && process.env?.[key]) || '';
 
-if (!SUPABASE_URL || !SUPABASE_ANON_KEY) {
-  throw new Error(
-    'Saarthi configuration error: VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY are required in your environment.'
-  );
+const SUPABASE_URL = readEnv('VITE_SUPABASE_URL');
+const SUPABASE_ANON_KEY = readEnv('VITE_SUPABASE_ANON_KEY');
+
+/** False when no backend is configured; the demo personas still work without one. */
+export const isSupabaseConfigured = Boolean(SUPABASE_URL && SUPABASE_ANON_KEY);
+
+export const BACKEND_MISSING_MESSAGE =
+  'Accounts are unavailable because no backend is configured. Use a demo persona, or set VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY.';
+
+// Answers every request locally instead of letting the whole app crash or wait on a missing server
+const unavailableFetch = async () => new Response(
+  JSON.stringify({ message: BACKEND_MISSING_MESSAGE, msg: BACKEND_MISSING_MESSAGE, code: 'BACKEND_NOT_CONFIGURED' }),
+  { status: 501, headers: { 'Content-Type': 'application/json' } }
+);
+
+if (!isSupabaseConfigured) {
+  console.warn(`[Saarthi] ${BACKEND_MISSING_MESSAGE}`);
 }
 
-export const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+export const supabase = isSupabaseConfigured
+  ? createClient(SUPABASE_URL, SUPABASE_ANON_KEY)
+  : createClient('http://backend.invalid', 'not-configured', { global: { fetch: unavailableFetch } });
+
 export default supabase;
